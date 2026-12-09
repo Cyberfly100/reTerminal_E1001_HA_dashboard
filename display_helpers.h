@@ -12,13 +12,13 @@
 // ISO weekday, 1 = Monday .. 7 = Sunday
 inline const char *weekday_name(int weekday) {
   static const char *names[7] = {
-      "Monday",
-      "Tuesday",
-      "Wednesday",
-      "Thursday",
-      "Friday",
-      "Saturday",
-      "Sunday"
+      "Montag",
+      "Dienstag",
+      "Mittwoch",
+      "Dönerstag",
+      "Freitag",
+      "Samstag",
+      "Sonntag"
   };
 
   return names[weekday - 1];
@@ -26,9 +26,9 @@ inline const char *weekday_name(int weekday) {
 
 inline const char *month_name(int month) {
   static const char *names[12] = {
-      "Jan", "Feb", "Mar", "Apr",
-      "May", "Jun", "Jul", "Aug",
-      "Sep", "Oct", "Nov", "Dec"
+      "Januar", "Februar", "März", "April",
+      "Mai", "Juni", "Juli", "August",
+      "September", "Oktober", "November", "Dezember"
   };
 
   return names[month - 1];
@@ -133,7 +133,7 @@ inline void grey_rectangle(
     // corner centers share the lattice phase of the
     // left/top ones, so all four corners render
     // identically instead of being shifted by a pixel
-    if ((w & 1) == 0) {
+    if ((w & 2) == 0) {
       w--;
     }
 
@@ -340,6 +340,14 @@ inline void draw_icon_box(
 // Icon + text pair (centered or left-aligned)
 // ==================================================
 
+// The default gap is the dashboard's single icon↔value
+// setting: the icon_value_gap substitution feeds the
+// icon_value_gap global (globals: in the YAML), and
+// every icon+value pair — humidity, wind, feels like,
+// UV, low/high, the header groups, the battery
+// percentage, the refresh time, the hourly strip's
+// precipitation — follows that one value. An explicit
+// gap argument still wins, for pairs that opt out
 inline void draw_icon_text_pair(
     display::Display &it,
     int x,
@@ -348,7 +356,7 @@ inline void draw_icon_text_pair(
     display::BaseFont *icon_font,
     const char *text,
     display::BaseFont *text_font,
-    int gap = 2,
+    int gap = id(icon_value_gap),
     bool centered = true
 ) {
   const Size icon_size =
@@ -379,6 +387,92 @@ inline void draw_icon_text_pair(
       display::TextAlign::TOP_LEFT,
       text
   );
+}
+
+
+// ==================================================
+// Strip emoji (fonts only carry Latin glyphs, so
+// emoji would render as empty boxes)
+// ==================================================
+
+// Removes emoji codepoints (and their joiners / variation
+// selectors) from a UTF-8 string, then collapses the runs
+// of spaces they leave behind and trims both ends
+inline std::string strip_emoji(
+    const std::string &in
+) {
+  std::string out;
+  out.reserve(in.size());
+
+  size_t i = 0;
+
+  while (i < in.size()) {
+    const unsigned char c =
+        static_cast<unsigned char>(in[i]);
+
+    size_t len = 1;
+    uint32_t cp = c;
+
+    if (c >= 0xF0) {
+      len = 4;
+      cp = c & 0x07;
+    } else if (c >= 0xE0) {
+      len = 3;
+      cp = c & 0x0F;
+    } else if (c >= 0xC0) {
+      len = 2;
+      cp = c & 0x1F;
+    } else if (c >= 0x80) {
+      // Stray continuation byte: drop it
+      i++;
+      continue;
+    }
+
+    if (i + len > in.size()) {
+      // Truncated sequence at the end: drop it
+      break;
+    }
+
+    for (size_t k = 1; k < len; k++) {
+      cp =
+          (cp << 6) |
+          (static_cast<unsigned char>(in[i + k]) & 0x3F);
+    }
+
+    const bool emoji =
+        (cp >= 0x1F000 && cp <= 0x1FAFF) ||  // pictographs, flags
+        (cp >= 0x2600 && cp <= 0x27BF) ||    // symbols, dingbats
+        (cp >= 0x2B00 && cp <= 0x2BFF) ||    // stars, arrows
+        (cp >= 0x2300 && cp <= 0x23FF) ||    // watch, hourglass
+        (cp >= 0xFE00 && cp <= 0xFE0F) ||    // variation selectors
+        (cp >= 0xE0020 && cp <= 0xE007F) ||  // tag characters
+        cp == 0x200D ||                      // zero width joiner
+        cp == 0x20E3 ||                      // keycap combiner
+        cp == 0x203C ||                      // !!
+        cp == 0x2049;                        // !?
+
+    if (!emoji) {
+      // Collapse consecutive spaces
+      if (
+          c == ' ' &&
+          (out.empty() || out.back() == ' ')
+      ) {
+        i += len;
+        continue;
+      }
+
+      out.append(in, i, len);
+    }
+
+    i += len;
+  }
+
+  // Trim trailing space
+  while (!out.empty() && out.back() == ' ') {
+    out.pop_back();
+  }
+
+  return out;
 }
 
 
@@ -431,4 +525,45 @@ inline std::string fit_text(
   }
 
   return "…";
+}
+
+
+// ==================================================
+// Pages
+// ==================================================
+
+// The display never redraws on its own
+// (update_interval: never), so a page switch calls
+// the update itself. A press landing during an
+// in-flight fetch cycle just adds one extra partial
+// refresh — the cycle's own redraw then renders
+// whatever page is current by then. Page-switch
+// updates count toward full_update_every: 20 like
+// every other redraw, so ghosting from page flips
+// self-cleans. The page global is RAM-only
+// (restore_value: false), so every boot / deep-sleep
+// wake starts on the dashboard
+constexpr int PAGE_DASHBOARD = 0;
+constexpr int PAGE_HEATING = 1;
+constexpr int PAGE_COUNT = 2;
+
+// Next / previous page, wrap-around; called as the
+// first action of the white buttons' on_press, ahead
+// of the awake-window extension and the HA event
+// trigger (which stay untouched)
+inline void page_next() {
+  id(current_page) = (id(current_page) + 1) % PAGE_COUNT;
+
+  ESP_LOGI("display", "Page -> %d", id(current_page));
+
+  id(epaper_display).update();
+}
+
+inline void page_prev() {
+  id(current_page) =
+      (id(current_page) + PAGE_COUNT - 1) % PAGE_COUNT;
+
+  ESP_LOGI("display", "Page -> %d", id(current_page));
+
+  id(epaper_display).update();
 }

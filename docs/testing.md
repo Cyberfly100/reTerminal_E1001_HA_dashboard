@@ -9,7 +9,8 @@ unit-handling change.
 
 Set `demo_mode: 'true'` in the substitutions, flash, and the display
 fills from canned data (`demo_helpers.h`): 4 hourly slots, today's
-low/high/max UV, and five calendar events spread over four days.
+low/high/max UV, five calendar events spread over four days, and four
+canned thermostats for the heating page.
 No `weather.*` entity, calendar, or API connection is needed — the
 fetch cycle is bypassed entirely (its tickets and watchdog are unused
 on this path). The `temperature_unit` substitution decides whether
@@ -25,7 +26,7 @@ the demo values read as °C or °F.
 | 2c | Demo, no calendars | `demo_mode: 'true'` + `demo_missing: 'calendars'` | Calendar panel absent; weather fills the full content width (aligned with the header box), current-weather group centered, hourly strip showing all eight 2-hour slots (same as all calendars disabled — or a genuinely quiet week — in production) |
 | 3 | Demo, °F | `demo_mode: 'true'` + `temperature_unit: '°F'` | °F suffixes everywhere; feels-like plausible as a °F wind chill (demo values are treated as °F) |
 | 3b | Substitution/entity unit mismatch | `temperature_unit: '°F'` with a °C entity (or vice versa) | Boot frame renders in the substitution's unit; once the entity's `temperature_unit` attribute arrives, the next redraw corrects values to the entity's unit — the attribute always wins over the substitution. Only the exposed Feels Like sensor's unit label keeps the wrong unit until the substitution matches. Validated (involuntarily) alongside scenario 3 |
-| 4 | Real °F | HA unit system → US customary (Settings → System → General), wait for the weather entity to switch, refresh | °F suffixes; wind in mph; feels-like in °F; low/high in °F. Also exercises the mph → km/h normalization |
+| 4 | Real °F | HA unit system → US customary (Settings → System → General), wait for the weather entity to switch, refresh | °F suffixes; wind in mph; feels-like in °F; low/high in °F. Also exercises the mph → kmh normalization |
 | 5 | No calendars | `calendar_1_enabled`/`calendar_2_enabled` → `'false'` | Weather panel across the full content width, current-weather group centered, hourly strip showing all eight 2-hour slots, no right panel; log shows no calendar fetch tickets |
 | 6 | Missing weather entity | `weather_entity: weather.does_not_exist` | One fetch error log per cycle (expected); core placeholders (`--°`); humidity/wind/UV rows hidden (`hide_missing: 'true'`); hourly strip absent; calendar unaffected; display still redraws |
 | 6b | Missing fields, placeholder mode | as 6, `hide_missing: 'false'` | Same, but `--` placeholder rows drawn instead of collapsing |
@@ -54,6 +55,17 @@ the demo values read as °C or °F.
 | 19 | Keep-awake helper, while awake | create `input_boolean.e1001_keep_awake` (or your `keep_awake_entity`), set it on while on battery | Device does not sleep at the deadline; turning it off lets the next deadline apply |
 | 20 | Keep-awake helper, while asleep | set the helper while the device is asleep | Takes effect at the next wake (deep sleep is unreachable); that wake stays awake until it is turned off |
 | 21 | HA unreachable on battery | battery saver on, router/HA down, watch the log | Device sleeps after ~2 minutes with a "no clock sync" warning instead of staying awake forever; boot hatch overrides for debugging |
+| 22 | Indoor climate in the header | clear the `dashboard_status_entity` helper (or point it at a nonexistent entity), refresh | The header center shows the on-board SHT4x temperature and humidity (thermometer + water-percent icons, the temperature in the dashboard's unit) instead of a status text; setting any status text brings the text back. Before the first SHT4x read of a boot the center stays empty — no placeholders |
+| 23 | Page navigation | press the two white buttons while awake | The display toggles between the dashboard and the heating page (header bar "Heizung", one row per room: name, current → target, state icon) with a fast partial refresh — middle = next, left = previous, wrap-around; green still refreshes; the HA event types (`middle`/`left`) still fire on every press, so existing automations keep working |
+| 24 | Page reset | navigate to the heating page, let the device sleep (or reboot) | The next wake shows the dashboard again — the page global is RAM-only, every boot/wake starts on page 0 |
+| 25 | Battery warning overrides pages | low battery with the heating page current | The battery warning screen shows regardless of the current page (the warning check runs before the page dispatch in the display lambda) |
+| 26 | Heating rows render | point `climate_1_entity` at a real thermostat, enable, refresh | One row per room, evenly distributed in the content box: name left (fitted at ~30 % box width), current `%.1f°` → target `%.1f°` with the arrow-right between, state icon right-aligned (fire = `hvac_action: heating`, snowflake = cooling, power = off; an idle room shows no icon) |
+| 27 | Missing hvac_action | a thermostat whose integration serves no `hvac_action` attribute | The row falls back to the mode-derived icon: mode `off` → power icon, any other mode → no icon (clean row) |
+| 28 | Non-existent or disabled slot | `climate_2_entity: climate.does_not_exist` (enabled), or `climate_2_enabled: 'false'` | The row stays hidden — a nonexistent entity never receives a state, a disabled slot is skipped; the remaining rows redistribute evenly |
+| 29 | All slots without data | all four slots disabled (or no `current_temperature` ever pushed) | The content box shows the centered "Keine Thermostat-Daten" placeholder |
+| 30 | Demo mode thermostats | `demo_mode: 'true'` | Four canned rooms covering every row state: Wohnzimmer/Schlafzimmer heating, Bad idle (no icon), Küche off without a target (`--°`); the enabled flags are ignored in demo mode |
+| 31 | Demo, thermostats blanked | `demo_mode: 'true'` + `demo_missing: 'thermostats'` | The heating page shows its empty state ("Keine Thermostat-Daten") |
+| 32 | °F on the heating page | `temperature_unit: '°F'` (or a °F HA unit system) | Heating rows show the thermostat values as delivered — HA reports climate temperatures in the unit system's unit, so no conversion is applied (unlike the SHT4x header readout, which converts); the bare `°` is unit-agnostic |
 
 Scenarios 2/3/5/6/6b/7 are pure device-side (flash + watch);
 scenario 4 needs HA; scenario 1/8/9/10/11 are best eyeballed against
@@ -63,7 +75,7 @@ the reference.
 
 - Real attribute pushes (the slot-0 fallbacks exist precisely for
   their arrival timing — see the README data-flow section).
-- Wind units other than km/h (demo data assumes km/h; the mph path
+- Wind units other than kmh (demo data assumes kmh; the mph path
   is covered by scenario 4).
 - The live attribute/forecast consistency over time.
 

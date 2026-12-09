@@ -9,13 +9,13 @@ substitutions:
   # Any weather.* entity works; fields the provider
   # does not serve degrade to placeholders (see
   # docs/weather-data.md for the field matrix)
-  weather_entity: weather.forecast_home
+  weather_entity: weather.open_meteo
 
   # Calendars merged into the right panel; disable
   # any of them with 'false'
   calendar_1_enabled: 'true'
-  calendar_1_entity: calendar.family
-  calendar_2_enabled: 'true'
+  calendar_1_entity: calendar.mausi_mausi
+  calendar_2_enabled: 'false'
   calendar_2_entity: calendar.birthdays
   calendar_3_enabled: 'false'
   calendar_3_entity: calendar.holidays
@@ -34,14 +34,16 @@ substitutions:
   demo_mode: 'false'
 
   # Demo mode only: the header status text (instead of
-  # the Home Assistant entity / the "all systems
-  # nominal" fallback), and a comma-separated list of
+  # the Home Assistant entity / the indoor-climate
+  # readout that fills the header while no status is
+  # set), and a comma-separated list of
   # demo fields to blank — the dynamic layout (hidden
   # rows with hide_missing, placeholders otherwise) can
   # then be tested without any HA wiring. Field names:
   # uv, humidity, wind, low, high, uvmax, precipitation,
-  # calendars (the last one empties the calendar panel,
-  # switching the layout to full-width weather)
+  # thermostats, calendars (thermostats empties the
+  # heating page's rows; calendars empties the calendar
+  # panel, switching the layout to full-width weather)
   demo_status: 'Demo mode — canned data'
   demo_missing: ''
 
@@ -74,8 +76,9 @@ substitutions:
   sleep_seconds_entity: input_number.e1001_sleep_seconds
   awake_seconds_entity: input_number.e1001_awake_seconds
 
-  # Optional header status text; until it answers the
-  # header shows its fallback text
+  # Optional header status text; while it is unset
+  # (systems OK) the header center shows the on-board
+  # SHT4x temperature/humidity instead
   dashboard_status_entity: input_text.dashboard_status
 
   # Temperature unit of the weather entity ('°C' or
@@ -84,6 +87,33 @@ substitutions:
   # display suffixes) adapts automatically from the
   # entity's temperature_unit attribute
   temperature_unit: '°C'
+
+  # Horizontal gap in pixels between an icon and the
+  # value drawn next to it — the single knob for every
+  # icon↔value pair on the display: humidity, wind
+  # speed, feels like (the hand icon), UV, today's
+  # low/high, the header's thermometer/droplet and
+  # refresh pairs, the battery percentage and the
+  # heating page's current→target arrow. The helper
+  # headers read it from the icon_value_gap global
+  icon_value_gap: '8'
+
+  # Thermostats for the heating page: up to four
+  # climate.* entities, one row per room. Disable a
+  # slot with 'false'; an empty name derives from the
+  # entity id
+  climate_1_enabled: 'true'
+  climate_1_entity: climate.hm_cc_rt_dn_teq0828733
+  climate_1_name: 'Wohnzimmer'
+  climate_2_enabled: 'true'
+  climate_2_entity: climate.wz_fenster
+  climate_2_name: ''
+  climate_3_enabled: 'true'
+  climate_3_entity: climate.wz_bett
+  climate_3_name: ''
+  climate_4_enabled: 'true'
+  climate_4_entity: climate.hm_cc_rt_dn_leq1084632
+  climate_4_name: ''
 
 esphome:
   name: reterminal-e1001-entrance
@@ -96,6 +126,7 @@ esphome:
     - sleep_helpers.h
     - fetch_helpers.h
     - demo_helpers.h
+    - heating_helpers.h
   on_boot:
     # Enable the battery measurement bridge early
     # (before component setup) with settle time, so
@@ -263,6 +294,9 @@ binary_sensor:
       inverted: true
     on_press:
       then:
+        # Next page (wrap-around); page_next triggers
+        # the display update itself
+        - lambda: 'page_next();'
         - lambda: 'extend_awake_window();'
         - event.trigger:
             id: e1001_buttons
@@ -278,6 +312,8 @@ binary_sensor:
       inverted: true
     on_press:
       then:
+        # Previous page (wrap-around)
+        - lambda: 'page_prev();'
         - lambda: 'extend_awake_window();'
         - event.trigger:
             id: e1001_buttons
@@ -353,6 +389,15 @@ globals:
     type: bool
     restore_value: false
     initial_value: '${hide_missing}'
+
+  # Horizontal icon↔value gap for the helper headers
+  # (substitutions only expand inside the YAML text, so
+  # the headers read this global — the same bridge as
+  # demo_mode_enabled)
+  - id: icon_value_gap
+    type: int
+    restore_value: false
+    initial_value: '${icon_value_gap}'
 
   # Battery saver state (see sleep_helpers.h and
   # docs/battery-saver-plan.md); the seconds values
@@ -434,6 +479,17 @@ globals:
     restore_value: false
     initial_value: '""'
 
+  # Currently displayed page: 0 = dashboard,
+  # 1 = heating (constants in display_helpers.h).
+  # RAM-only: every boot / deep-sleep wake starts
+  # on the dashboard. Switched by the two white
+  # buttons (page_next / page_prev); the display
+  # lambda branches on it after the battery warning
+  - id: current_page
+    type: int
+    restore_value: false
+    initial_value: '0'
+
 # define font to display words
 font:
   - file: "gfonts://Inter@700"
@@ -453,55 +509,69 @@ font:
   - file: "fonts/Montserrat-Black.ttf"
     id: Montserrat_large
     size: 100
-  - file: 'fonts/materialdesignicons-webfont.ttf'  # Path to the font file
+  # Icon font: Tabler Icons webfont (outline style),
+  # pinned to @tabler/icons-webfont 3.56.0
+  # (dist/fonts/tabler-icons.ttf). Codepoints are the
+  # Private Use Area values from the package's
+  # tabler-icons.css, each verified against the bundled
+  # TTF's cmap — the fonts list glyphs explicitly and
+  # are not covered by ignore_missing_glyphs, so a wrong
+  # codepoint breaks the build
+  - file: 'fonts/tabler-icons.ttf'
     id: weather_icon_large
     size: 110
-    glyphs: &mdi-weather-glyphs
-      - "\U000F0594" # clear-night
-      - "\U000F0590" # cloudy
-      - "\U000F0591" # fog
-      - "\U000F0592" # hail
-      - "\U000F0593" # lightning
-      - "\U000F067E" # lightning-rainy
-      - "\U000F0595" # partlycloudy
-      - "\U000F0596" # pouring
-      - "\U000F0597" # rainy
-      - "\U000F0598" # snowy
-      - "\U000F067F" # snowy-rainy
-      - "\U000F0599" # sunny
-      - "\U000F059D" # windy
-      - "\U000F059E" # windy-variant
-  - file: 'fonts/materialdesignicons-webfont.ttf'
-    id: font_mdi_medium   # Medium icon size
+    glyphs: &tabler-weather-glyphs
+      - "\U0000ECE7" # moon-stars (clear-night)
+      - "\U0000EA76" # cloud (cloudy, fallback)
+      - "\U0000ECD9" # cloud-fog (fog)
+      - "\U0000EE92" # grain (hail; no cloud-hail in Tabler)
+      - "\U0000F84B" # cloud-bolt (lightning)
+      - "\U0000EA74" # cloud-storm (lightning-rainy)
+      - "\U0000EFAA" # haze (partlycloudy; no sun-cloud in Tabler)
+      - "\U0000FC12" # droplets (pouring)
+      - "\U0000EA72" # cloud-rain (rainy)
+      - "\U0000EC0B" # snowflake (snowy)
+      - "\U0000EA73" # cloud-snow (snowy-rainy)
+      - "\U0000EB30" # sun (sunny)
+      - "\U0000EC34" # wind (windy)
+      - "\U0000F06D" # windsock (windy-variant)
+  - file: 'fonts/tabler-icons.ttf'
+    id: font_tabler_medium   # Medium icon size
     size: 40
-    glyphs: *mdi-weather-glyphs
-  - file: 'fonts/materialdesignicons-webfont.ttf'
-    id: font_mdi_small    # Small icon size, optically
-    size: 26              # matched to Inter_medium text
+    glyphs: *tabler-weather-glyphs
+  - file: 'fonts/tabler-icons.ttf'
+    id: font_tabler_small    # Small icon size, optically
+    size: 26                 # matched to Inter_medium text
     glyphs:
-      - "\U000F058E" # water-percent (humidity)
-      - "\U000F059D" # weather-windy (wind speed)
-      - "\U000F054A" # umbrella (precipitation probability)
-      - "\U000F0450" # refresh (last refresh time)
-      - "\U000F0045" # arrow-down (daily low)
-      - "\U000F005D" # arrow-up (daily high)
-      - "\U000F007A" # battery-10 (header battery level)
-      - "\U000F007B" # battery-20
-      - "\U000F007C" # battery-30
-      - "\U000F007D" # battery-40
-      - "\U000F007E" # battery-50
-      - "\U000F007F" # battery-60
-      - "\U000F0080" # battery-70
-      - "\U000F0081" # battery-80
-      - "\U000F0082" # battery-90
-      - "\U000F0079" # battery (100% level, shown at 99%)
-      - "\U000F0A4F" # hand (feels like)
-      - "\U000F04E0" # sunglasses (UV index)
-  - file: 'fonts/materialdesignicons-webfont.ttf'
-    id: font_mdi_battery  # Large icon for the battery
-    size: 220              # warning screen
+      - "\U0000EA97" # droplet (humidity)
+      - "\U0000EC34" # wind (wind speed)
+      - "\U0000EBF1" # umbrella (precipitation probability)
+      - "\U0000EB13" # refresh (last refresh time)
+      - "\U0000EA16" # arrow-down (daily low)
+      - "\U0000EA25" # arrow-up (daily high)
+      # Battery ladder, re-bucketed from MDI's ten
+      # battery-10..90 steps to Tabler's four:
+      # <=30 % battery-1, <=55 % battery-2,
+      # <=80 % battery-3, <100 % battery-4
+      - "\U0000EA2F" # battery-1 (header battery level)
+      - "\U0000EA30" # battery-2
+      - "\U0000EA31" # battery-3
+      - "\U0000EA32" # battery-4
+      - "\U0000EA34" # battery (100% level, shown at 99%)
+      - "\U0000EC2E" # hand-stop (feels like)
+      - "\U0000F239" # sunglasses (UV index)
+      - "\U0000EF67" # thermometer (header indoor climate)
+      # Heating page: flame/snowflake/power state icons,
+      # arrow-right current→target
+      - "\U0000EC2C" # flame (hvac_action: heating)
+      - "\U0000EC0B" # snowflake (hvac_action: cooling)
+      - "\U0000EB0D" # power (off)
+      - "\U0000EA1F" # arrow-right (current → target)
+  - file: 'fonts/tabler-icons.ttf'
+    id: font_tabler_battery  # Large icon for the battery
+    size: 220                # warning screen
     glyphs:
-      - "\U000F008E" # battery-outline (empty)
+      - "\U0000EA34" # battery (low-battery warning)
 
 # define SPI interface
 spi:
@@ -676,6 +746,27 @@ sensor:
           min_value: 0
           max_value: 100
 
+  # On-board SHT4x temperature/humidity sensor (sensor
+  # I2C bus, per the schematic; the PCF8563 RTC shares
+  # it but stays unused). Exposed to Home Assistant as
+  # room climate, and drawn in the header center
+  # whenever no status text is set (the systems-OK
+  # case) — see draw_header_climate in
+  # weather_helpers.h. The refresh script forces a
+  # read per cycle, because on battery each wake is
+  # shorter than this 60 s interval
+  - platform: sht4x
+    id: sht4x_indoor
+    i2c_id: sensor_i2c
+    address: 0x44
+    update_interval: 60s
+    temperature:
+      id: indoor_temperature
+      name: "Indoor Temperature"
+    humidity:
+      id: indoor_humidity
+      name: "Indoor Humidity"
+
   # HA-owned runtime settings for the battery timings —
   # the sleep cycle and the timer-wake window (see the
   # sleep_seconds_entity / awake_seconds_entity
@@ -704,6 +795,65 @@ sensor:
       then:
         - lambda: 'apply_awake_seconds(x);'
 
+  # Heating page slots 1-4: room temperature from the
+  # climate entity's current_temperature attribute.
+  # Push-based on purpose (no fetch tickets): climate
+  # entities have no get-state service, HA pushes the
+  # states on connect and on every change — which also
+  # covers every battery-saver wake. A slot whose
+  # entity does not exist simply never receives a
+  # state; its row stays hidden
+  - platform: homeassistant
+    id: climate_1_current
+    entity_id: ${climate_1_entity}
+    attribute: current_temperature
+    internal: true
+
+  - platform: homeassistant
+    id: climate_2_current
+    entity_id: ${climate_2_entity}
+    attribute: current_temperature
+    internal: true
+
+  - platform: homeassistant
+    id: climate_3_current
+    entity_id: ${climate_3_entity}
+    attribute: current_temperature
+    internal: true
+
+  - platform: homeassistant
+    id: climate_4_current
+    entity_id: ${climate_4_entity}
+    attribute: current_temperature
+    internal: true
+
+  # Target temperature (attribute temperature; some
+  # thermostats drop it while off/idle — the row then
+  # shows --°)
+  - platform: homeassistant
+    id: climate_1_target
+    entity_id: ${climate_1_entity}
+    attribute: temperature
+    internal: true
+
+  - platform: homeassistant
+    id: climate_2_target
+    entity_id: ${climate_2_entity}
+    attribute: temperature
+    internal: true
+
+  - platform: homeassistant
+    id: climate_3_target
+    entity_id: ${climate_3_entity}
+    attribute: temperature
+    internal: true
+
+  - platform: homeassistant
+    id: climate_4_target
+    entity_id: ${climate_4_entity}
+    attribute: temperature
+    internal: true
+
 text_sensor:
   # Wake diagnostics: how the current session woke
   # (button mask / refresh timer / reset reason). The
@@ -726,7 +876,7 @@ text_sensor:
     entity_id: ${weather_entity}
     attribute: wind_speed_unit
     # The unit may arrive after the wind speed itself;
-    # recompute feels like so the km/h conversion is
+    # recompute feels like so the kmh conversion is
     # applied without waiting for the next poll
     on_value:
       then:
@@ -748,11 +898,62 @@ text_sensor:
         - component.update: met_feels_like
 
   # Status text for the header bar, controlled from
-  # Home Assistant; falls back to the default below
-  # until a state arrives
+  # Home Assistant; while it is unset (systems OK) the
+  # header center shows the on-board climate readings
+  # instead
   - platform: homeassistant
     id: dashboard_status
     entity_id: ${dashboard_status_entity}
+
+  # Heating page slots 1-4: hvac mode (the climate
+  # entity's state: heat, off, auto, ...);
+  # unavailable/unknown count as no data
+  - platform: homeassistant
+    id: climate_1_mode
+    entity_id: ${climate_1_entity}
+    internal: true
+
+  - platform: homeassistant
+    id: climate_2_mode
+    entity_id: ${climate_2_entity}
+    internal: true
+
+  - platform: homeassistant
+    id: climate_3_mode
+    entity_id: ${climate_3_entity}
+    internal: true
+
+  - platform: homeassistant
+    id: climate_4_mode
+    entity_id: ${climate_4_entity}
+    internal: true
+
+  # hvac_action attribute (heating, idle, off, ...);
+  # absent on some integrations — the row falls back
+  # to the mode-derived icon
+  - platform: homeassistant
+    id: climate_1_action
+    entity_id: ${climate_1_entity}
+    attribute: hvac_action
+    internal: true
+
+  - platform: homeassistant
+    id: climate_2_action
+    entity_id: ${climate_2_entity}
+    attribute: hvac_action
+    internal: true
+
+  - platform: homeassistant
+    id: climate_3_action
+    entity_id: ${climate_3_entity}
+    attribute: hvac_action
+    internal: true
+
+  - platform: homeassistant
+    id: climate_4_action
+    entity_id: ${climate_4_entity}
+    attribute: hvac_action
+    internal: true
 
 # Time source for the "last refresh" display in the header
 time:
@@ -805,6 +1006,17 @@ script:
       # changes nothing (no publish, previous state
       # stands)
       - component.update: battery_voltage
+
+      # A fresh indoor-climate reading for the frame
+      # about to be drawn, for the same reason: on
+      # battery each wake is shorter than the SHT4x's
+      # 60 s interval, so its only natural execution
+      # would miss the frame. The read completes in
+      # ~15 ms, well before the redraw that waits for
+      # the fetch tickets (demo mode draws its canned
+      # status anyway, so the header never shows these
+      # values there)
+      - component.update: sht4x_indoor
 
       # Demo mode: canned data instead of the Home
       # Assistant fetches, so the layout can be tried
@@ -926,6 +1138,7 @@ script:
                   "condition": "{{ response['${weather_entity}']['forecast'][i]['condition'] }}",
                   "temperature": {{ response['${weather_entity}']['forecast'][i]['temperature'] | float }},
                   "precipitation_probability": {{ response['${weather_entity}']['forecast'][i]['precipitation_probability'] | default(-1) }},
+                  "precipitation": {{ response['${weather_entity}']['forecast'][i]['precipitation'] if response['${weather_entity}']['forecast'][i]['precipitation'] is number else -1 }},
                   "uv_index": {{ response['${weather_entity}']['forecast'][i]['uv_index'] | default(-1) }},
                   "humidity": {{ response['${weather_entity}']['forecast'][i]['humidity'] | default(-1) }},
                   "wind_speed": {{ response['${weather_entity}']['forecast'][i]['wind_speed'] | default(-1) }}
@@ -952,6 +1165,8 @@ script:
                       item["temperature"].as<float>();
                   slot.precipitation_probability =
                       item["precipitation_probability"].as<float>();
+                  slot.precipitation =
+                      item["precipitation"].as<float>();
                   slot.uv_index =
                       item["uv_index"].as<float>();
                   slot.humidity =
@@ -971,6 +1186,10 @@ script:
                       0.0f) {
                     slot.precipitation_probability =
                         NAN;
+                  }
+
+                  if (slot.precipitation < 0.0f) {
+                    slot.precipitation = NAN;
                   }
 
                   if (slot.uv_index < 0.0f) {
@@ -1297,19 +1516,17 @@ interval:
 display:
   - platform: waveshare_epaper
     id: epaper_display
-    model: 7.50inv2alt
-
+    model: 7.50inv2p # standard: 7.50inv2, 7.50inv2p supports partial updates (add full_update_every), use 7.50inv2alt when you draw complex info
     cs_pin: GPIO10
     dc_pin: GPIO11
-
     reset_pin:
       number: GPIO12
       inverted: false
-
     busy_pin:
       number: GPIO13
       inverted: true
 
+    full_update_every: 20 # every 20th update will be full update
     update_interval: never
 
     lambda: |-
@@ -1323,13 +1540,25 @@ display:
         return;
       }
 
+      // Page dispatch: the heating page replaces
+      // the whole dashboard; the battery warning
+      // above wins over any page
+      if (id(current_page) == PAGE_HEATING) {
+        HeatingSlotConfig heating_config;
+        heating_config.entity_ids = {"${climate_1_entity}", "${climate_2_entity}", "${climate_3_entity}", "${climate_4_entity}"};
+        heating_config.names = {"${climate_1_name}", "${climate_2_name}", "${climate_3_name}", "${climate_4_name}"};
+        heating_config.enabled = {${climate_1_enabled}, ${climate_2_enabled}, ${climate_3_enabled}, ${climate_4_enabled}};
+        draw_heating_page(it, heating_config);
+        return;
+      }
+
       constexpr int MARGIN = 5;
       constexpr int GAP = 10;
-      constexpr int CORNER_RADIUS = 10;
+      constexpr int CORNER_RADIUS = 2;
       constexpr int HEADER_INSET = 15;
 
       // Header
-      const int HEADER_HEIGHT = H * 15 / 100;
+      const int HEADER_HEIGHT = H * 12 / 100;
 
       // Content
       const int CONTENT_Y =
@@ -1352,19 +1581,12 @@ display:
       // Header
       // --------------------------------------------------
 
-      rounded_rectangle(
-          it,
-          LEFT_X,
-          MARGIN,
-          W - (2 * MARGIN),
-          HEADER_HEIGHT,
-          CORNER_RADIUS
-      );
-
-      // Status text from Home Assistant, or the
-      // default if no state has arrived yet; demo mode
-      // shows its canned status instead (substitution)
-      std::string status_text = "all systems nominal";
+      // Status text from Home Assistant; demo mode
+      // shows its canned status instead (substitution).
+      // An empty status — systems OK — leaves the
+      // header center to the on-board climate readings
+      // (draw_header_climate in weather_helpers.h)
+      std::string status_text = "";
 
       if (${demo_mode}) {
         status_text = "${demo_status}";
@@ -1375,72 +1597,11 @@ display:
         status_text = id(dashboard_status).state;
       }
 
-      // Center the title between the refresh indicator
-      // and the battery icon rather than across the full
-      // width, so its side gaps stay balanced
-      const Size refresh_icon_size =
-          measure_text(
-              it,
-              "\U000F0450",
-              id(font_mdi_small)
-          );
-
-      const Size refresh_text_size =
-          measure_text(
-              it,
-              last_refresh_time.c_str(),
-              id(Inter_medium)
-          );
-
-      const int refresh_width =
-          refresh_icon_size.width + 2 +
-          refresh_text_size.width;
-
-      const int battery_width =
-          battery_status_width(it);
-
-      const int title_left =
-          MARGIN + HEADER_INSET +
-          refresh_width + 12;
-
-      const int title_right =
-          W - MARGIN - HEADER_INSET -
-          battery_width - 12;
-
-      const int title_max_width =
-          title_right - title_left;
-
-      const std::string title =
-          fit_text(
-              it,
-              status_text,
-              id(Inter_medium),
-              title_max_width
-          );
-
-      it.print(
-          (title_left + title_right) / 2,
-          MARGIN + HEADER_HEIGHT / 2,
-          id(Inter_medium),
-          TextAlign::CENTER,
-          title.c_str()
-      );
-
-      draw_last_refresh(
-          it,
-          MARGIN + HEADER_INSET,
-          MARGIN,
-          HEADER_HEIGHT
-      );
-
-      // Battery level in the top right corner;
-      // hidden while at 100%
-      draw_battery_status(
-          it,
-          W - MARGIN - HEADER_INSET,
-          MARGIN,
-          HEADER_HEIGHT
-      );
+      // The shared header bar (title / indoor-climate
+      // center, refresh indicator, battery) — also
+      // drawn by the heating page, so both pages
+      // render it identically
+      draw_header_bar(it, status_text);
 
 
       // --------------------------------------------------
@@ -1507,15 +1668,6 @@ display:
                      current_weather_width) /
                         2;
 
-      rounded_rectangle(
-          it,
-          weather_x,
-          CONTENT_Y,
-          weather_width,
-          CONTENT_HEIGHT,
-          CORNER_RADIUS
-      );
-
       draw_current_weather(
           it,
           current_weather_x,
@@ -1544,15 +1696,6 @@ display:
       // --------------------------------------------------
 
       if (show_calendar) {
-        rounded_rectangle(
-            it,
-            RIGHT_X,
-            CONTENT_Y,
-            COLUMN_WIDTH,
-            CONTENT_HEIGHT,
-            CORNER_RADIUS
-        );
-
         draw_calendar(
             it,
             RIGHT_X,

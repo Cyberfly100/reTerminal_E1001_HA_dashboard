@@ -146,8 +146,12 @@ inline void parse_calendar_events(JsonArrayConst events) {
           end.substr(11, 5);
     }
 
+    // Emoji are not in the Latin-only fonts and would
+    // render as empty boxes on the panel
     event.summary =
-        item["summary"].as<std::string>();
+        strip_emoji(
+            item["summary"].as<std::string>()
+        );
 
     calendar_events.push_back(event);
     count++;
@@ -618,10 +622,10 @@ inline void draw_calendar(
     int box_width,
     int box_height
 ) {
-  constexpr int SIDE_INSET = 12;
+  constexpr int SIDE_INSET = 20;
   constexpr int TOP_INSET = 10;
   constexpr int DAY_GAP = 12;
-  constexpr int EVENT_ROW_GAP = 6;
+  constexpr int EVENT_ROW_GAP = 12;
   constexpr int TIME_GAP = 10;
 
   const std::vector<CalendarEvent> events =
@@ -714,9 +718,9 @@ inline void draw_calendar(
 
       // Dithered background to visually separate
       // the day headers from the event rows
-      constexpr int BAND_INSET = 4;
+      constexpr int BAND_INSET = 16;
       constexpr int BAND_PADDING = 4;
-      constexpr int BAND_RADIUS = 10;
+      constexpr int BAND_RADIUS = 0;
 
       grey_rectangle(
           it,
@@ -727,17 +731,15 @@ inline void draw_calendar(
           BAND_RADIUS
       );
 
-      char header_text[32];
+      char header_text[12];
 
       snprintf(
           header_text,
           sizeof(header_text),
-          "%s, %s %d",
+          "%s",
           weekday_name(
               iso_weekday(year, month, day)
-          ),
-          month_name(month),
-          day
+          )
       );
 
       it.print(
@@ -748,13 +750,14 @@ inline void draw_calendar(
           header_text
       );
 
-      char week_text[16];
+      char day_text[8];
 
       snprintf(
-          week_text,
-          sizeof(week_text),
-          "Week %d",
-          iso_week_number(year, month, day)
+          day_text,
+          sizeof(day_text),
+          "%d.%d.",
+          day,
+          month
       );
 
       it.print(
@@ -762,7 +765,7 @@ inline void draw_calendar(
           y,
           &id(Inter_medium),
           display::TextAlign::TOP_RIGHT,
-          week_text
+          day_text
       );
 
       y += header_size.height + EVENT_ROW_GAP;

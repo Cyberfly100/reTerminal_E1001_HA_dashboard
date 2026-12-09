@@ -2,6 +2,11 @@
 
 #include "display_helpers.h"
 
+// The header bar's battery group lives in
+// battery_helpers.h (acyclic: it includes only
+// display_helpers)
+#include "battery_helpers.h"
+
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -13,20 +18,20 @@
 
 inline const std::vector<const char *> &weather_condition_icons() {
   static const std::vector<const char *> icons = {
-    "\U000F0594", // clear-night
-    "\U000F0590", // cloudy
-    "\U000F0591", // fog
-    "\U000F0592", // hail
-    "\U000F0593", // lightning
-    "\U000F067E", // lightning-rainy
-    "\U000F0595", // partlycloudy
-    "\U000F0596", // pouring
-    "\U000F0597", // rainy
-    "\U000F0598", // snowy
-    "\U000F067F", // snowy-rainy
-    "\U000F0599", // sunny
-    "\U000F059D", // windy
-    "\U000F059E"  // windy-variant
+    "\U0000ECE7", // moon-stars (clear-night)
+    "\U0000EA76", // cloud (cloudy)
+    "\U0000ECD9", // cloud-fog (fog)
+    "\U0000EE92", // grain (hail)
+    "\U0000F84B", // cloud-bolt (lightning)
+    "\U0000EA74", // cloud-storm (lightning-rainy)
+    "\U0000EFAA", // haze (partlycloudy)
+    "\U0000FC12", // droplets (pouring)
+    "\U0000EA72", // cloud-rain (rainy)
+    "\U0000EC0B", // snowflake (snowy)
+    "\U0000EA73", // cloud-snow (snowy-rainy)
+    "\U0000EB30", // sun (sunny)
+    "\U0000EC34", // wind (windy)
+    "\U0000F06D"  // windsock (windy-variant)
   };
 
   return icons;
@@ -50,7 +55,7 @@ inline Size get_weather_icon_size(
 
 
 // ==================================================
-// Weather condition → MDI icon
+// Weather condition → Tabler icon
 // ==================================================
 
 struct WeatherIconEntry {
@@ -62,20 +67,20 @@ inline const char *weather_icon_for_condition(
     const std::string &condition
 ) {
   static const WeatherIconEntry entries[] = {
-    {"clear-night",     "\U000F0594"},
-    {"cloudy",          "\U000F0590"},
-    {"fog",             "\U000F0591"},
-    {"hail",            "\U000F0592"},
-    {"lightning",       "\U000F0593"},
-    {"lightning-rainy", "\U000F067E"},
-    {"partlycloudy",    "\U000F0595"},
-    {"pouring",         "\U000F0596"},
-    {"rainy",           "\U000F0597"},
-    {"snowy",           "\U000F0598"},
-    {"snowy-rainy",     "\U000F067F"},
-    {"sunny",           "\U000F0599"},
-    {"windy",           "\U000F059D"},
-    {"windy-variant",   "\U000F059E"}
+    {"clear-night",     "\U0000ECE7"}, // moon-stars
+    {"cloudy",          "\U0000EA76"}, // cloud
+    {"fog",             "\U0000ECD9"}, // cloud-fog
+    {"hail",            "\U0000EE92"}, // grain
+    {"lightning",       "\U0000F84B"}, // cloud-bolt
+    {"lightning-rainy", "\U0000EA74"}, // cloud-storm
+    {"partlycloudy",    "\U0000EFAA"}, // haze
+    {"pouring",         "\U0000FC12"}, // droplets
+    {"rainy",           "\U0000EA72"}, // cloud-rain
+    {"snowy",           "\U0000EC0B"}, // snowflake
+    {"snowy-rainy",     "\U0000EA73"}, // cloud-snow
+    {"sunny",           "\U0000EB30"}, // sun
+    {"windy",           "\U0000EC34"}, // wind
+    {"windy-variant",   "\U0000F06D"}  // windsock
   };
 
   for (const WeatherIconEntry &entry : entries) {
@@ -85,7 +90,7 @@ inline const char *weather_icon_for_condition(
   }
 
   // Fallback
-  return "\U000F0590";
+  return "\U0000EA76";
 }
 
 
@@ -101,6 +106,11 @@ struct ForecastSlot {
   // field — unknown, distinct from a genuine 0 %
   // chance of rain
   float precipitation_probability;
+  // Precipitation amount in mm for the slot's hour,
+  // shown when the provider serves no probability
+  // (e.g. Open-Meteo). NAN while the forecast entry
+  // carried no such field
+  float precipitation = NAN;
   // UV index of the slot; slot 0 (the current hour)
   // doubles as the "current" UV value. NAN while the
   // forecast entry carried no uv_index
@@ -169,10 +179,10 @@ inline void set_last_refresh(
   snprintf(
       buffer,
       sizeof(buffer),
-      "%s, %s %d, %02d:%02d",
+      "%s %d. %s %02d:%02d",
       weekday_name(weekday),
-      month_name(now.month),
       now.day_of_month,
+      month_name(now.month),
       now.hour,
       now.minute
   );
@@ -197,10 +207,10 @@ inline float daily_uv_max = NAN;
 // ==================================================
 
 // Multiplier from the weather entity's wind speed
-// unit to km/h; the unit depends on the Home
-// Assistant unit system (km/h in metric, mph in US
+// unit to kmh; the unit depends on the Home
+// Assistant unit system (kmh in metric, mph in US
 // customary). An unknown or not-yet-arrived unit is
-// treated as km/h, the metric default
+// treated as kmh, the metric default
 inline float wind_unit_factor() {
   const std::string &unit =
       id(met_wind_speed_unit).state;
@@ -216,7 +226,7 @@ inline float wind_unit_factor() {
   return 1.0f;
 }
 
-// Live wind speed normalized to km/h
+// Live wind speed normalized to kmh
 inline float wind_speed_kmh() {
   const float speed = id(met_wind_speed).state;
 
@@ -282,7 +292,7 @@ inline bool hide_missing_fields() {
 
 // Apparent temperature from the two commonly used
 // approximations: the Environment Canada wind chill
-// formula for T <= 10 °C with wind >= 4.8 km/h, and
+// formula for T <= 10 °C with wind >= 4.8 kmh, and
 // the Rothfusz heat index regression for
 // T >= 27 °C with humidity >= 40 %. In between (or
 // with an input missing) it falls back to the air
@@ -450,10 +460,10 @@ inline int draw_current_weather(
 
   // Display unit for wind: the entity's unit, or the
   // metric default before it has arrived (the demo data
-  // is in km/h, matching the default)
+  // is in kmh, matching the default)
   const std::string wind_unit =
       id(met_wind_speed_unit).state.empty()
-          ? "km/h"
+          ? "kmh"
           : id(met_wind_speed_unit).state;
 
 
@@ -509,19 +519,19 @@ inline int draw_current_weather(
   const Size row_icon_size =
       get_largest_icon_size(
           it,
-          &id(font_mdi_small),
+          &id(font_tabler_small),
           {
-              "\U000F058E", // water-percent
-              "\U000F059D", // weather-windy
-              "\U000F0A4F", // hand (feels like)
-              "\U000F04E0"  // sunglasses (UV)
+              "\U0000EA97", // droplet (humidity)
+              "\U0000EC34", // wind (wind speed)
+              "\U0000EC2E", // hand-stop (feels like)
+              "\U0000F239"  // sunglasses (UV)
           }
       );
 
   const Size row_text_size =
       measure_text(
           it,
-          "00.0 km/h",
+          "00.0 kmh",
           &id(Inter_medium)
       );
 
@@ -654,11 +664,11 @@ inline int draw_current_weather(
         it,
         icon_left_x,
         humidity_y,
-        "\U000F058E", // water-percent
-        &id(font_mdi_small),
+        "\U0000EA97", // droplet (humidity)
+        &id(font_tabler_small),
         humidity_text,
         &id(Inter_medium),
-        2,
+        id(icon_value_gap),
         false
     );
   }
@@ -696,11 +706,11 @@ inline int draw_current_weather(
         it,
         icon_left_x,
         wind_y,
-        "\U000F059D", // weather-windy
-        &id(font_mdi_small),
+        "\U0000EC34", // wind (wind speed)
+        &id(font_tabler_small),
         wind_text,
         &id(Inter_medium),
-        2,
+        id(icon_value_gap),
         false
     );
   }
@@ -761,10 +771,10 @@ inline int draw_current_weather(
   const Size arrow_size =
       get_largest_icon_size(
           it,
-          &id(font_mdi_small),
+          &id(font_tabler_small),
           {
-              "\U000F0045", // arrow-down
-              "\U000F005D"  // arrow-up
+              "\U0000EA16", // arrow-down
+              "\U0000EA25"  // arrow-up
           }
       );
 
@@ -785,10 +795,12 @@ inline int draw_current_weather(
   constexpr int LOWHIGH_GAP = 10;
 
   const int pair_width_low =
-      arrow_size.width + 2 + low_text_size.width;
+      arrow_size.width + id(icon_value_gap) +
+      low_text_size.width;
 
   const int pair_width_high =
-      arrow_size.width + 2 + high_text_size.width;
+      arrow_size.width + id(icon_value_gap) +
+      high_text_size.width;
 
   // The big temperature ends one section gap above
   // the shared row grid, on the same bottom line as
@@ -816,11 +828,11 @@ inline int draw_current_weather(
       it,
       lowhigh_x,
       lowhigh_y,
-      "\U000F0045", // arrow-down (low)
-      &id(font_mdi_small),
+      "\U0000EA16", // arrow-down (low)
+      &id(font_tabler_small),
       low_text,
       &id(Inter_medium),
-      2,
+      id(icon_value_gap),
       false
   );
 
@@ -828,11 +840,11 @@ inline int draw_current_weather(
       it,
       lowhigh_x + pair_width_low + LOWHIGH_GAP,
       lowhigh_y,
-      "\U000F005D", // arrow-up (high)
-      &id(font_mdi_small),
+      "\U0000EA25", // arrow-up (high)
+      &id(font_tabler_small),
       high_text,
       &id(Inter_medium),
-      2,
+      id(icon_value_gap),
       false
   );
 
@@ -907,15 +919,15 @@ inline int draw_current_weather(
   const Size feels_icon_size =
       measure_text(
           it,
-          "\U000F0A4F", // hand
-          &id(font_mdi_small)
+          "\U0000EC2E", // hand-stop (feels like)
+          &id(font_tabler_small)
       );
 
   const Size uv_icon_size =
       measure_text(
           it,
-          "\U000F04E0", // sunglasses (UV)
-          &id(font_mdi_small)
+          "\U0000F239", // sunglasses (UV)
+          &id(font_tabler_small)
       );
 
   const Size feels_text_size =
@@ -933,10 +945,12 @@ inline int draw_current_weather(
       );
 
   const int feels_pair_width =
-      feels_icon_size.width + 2 + feels_text_size.width;
+      feels_icon_size.width + id(icon_value_gap) +
+      feels_text_size.width;
 
   const int uv_pair_width =
-      uv_icon_size.width + 2 + uv_text_size.width;
+      uv_icon_size.width + id(icon_value_gap) +
+      uv_text_size.width;
 
   // UV hidden entirely (auto-hide mode) while neither
   // the current value nor the day's max is known;
@@ -961,11 +975,11 @@ inline int draw_current_weather(
       it,
       details_x,
       details_y,
-      "\U000F0A4F", // hand
-      &id(font_mdi_small),
+      "\U0000EC2E", // hand-stop (feels like)
+      &id(font_tabler_small),
       feels_text,
       &id(Inter_medium),
-      2,
+      id(icon_value_gap),
       false
   );
 
@@ -985,14 +999,15 @@ inline int draw_current_weather(
     it.printf(
         uv_icon_x,
         details_y + uv_icon_offset_y,
-        &id(font_mdi_small),
+        &id(font_tabler_small),
         display::TextAlign::TOP_LEFT,
         "%s",
-        "\U000F04E0" // sunglasses (UV)
+        "\U0000F239" // sunglasses (UV)
     );
 
     it.print(
-        uv_icon_x + uv_icon_size.width + 2,
+        uv_icon_x + uv_icon_size.width +
+            id(icon_value_gap),
         details_y,
         &id(Inter_medium),
         display::TextAlign::TOP_LEFT,
@@ -1072,7 +1087,7 @@ inline void draw_hourly_forecast(
   const Size icon_size =
       get_weather_icon_size(
           it,
-          &id(font_mdi_medium)
+          &id(font_tabler_medium)
       );
 
   const Size temperature_size =
@@ -1088,8 +1103,8 @@ inline void draw_hourly_forecast(
   const Size precipitation_icon_size =
       measure_text(
           it,
-          "\U000F054A", // umbrella
-          &id(font_mdi_small)
+          "\U0000EBF1", // umbrella
+          &id(font_tabler_small)
       );
 
   const Size precipitation_text_size =
@@ -1119,8 +1134,9 @@ inline void draw_hourly_forecast(
           shown.end(),
           [](const ForecastSlot *slot) {
             return !isnan(
-                slot->precipitation_probability
-            );
+                       slot->precipitation_probability
+                   ) ||
+                   !isnan(slot->precipitation);
           }
       );
 
@@ -1163,7 +1179,7 @@ inline void draw_hourly_forecast(
     it.printf(
         center_x,
         icon_y,
-        &id(font_mdi_medium),
+        &id(font_tabler_medium),
         display::TextAlign::TOP_CENTER,
         "%s",
         weather_icon_for_condition(slot.condition)
@@ -1199,20 +1215,31 @@ inline void draw_hourly_forecast(
 
     // Precipitation probability
     if (show_precipitation) {
-      char probability_text[8];
+      char probability_text[12];
 
-      if (isnan(slot.precipitation_probability)) {
-        snprintf(
-            probability_text,
-            sizeof(probability_text),
-            "-- %%"
-        );
-      } else {
+      if (!isnan(slot.precipitation_probability)) {
         snprintf(
             probability_text,
             sizeof(probability_text),
             "%.0f %%",
             slot.precipitation_probability
+        );
+      } else if (!isnan(slot.precipitation)) {
+        // Amount in mm: one decimal below 10 mm
+        // (0.5 mm), integer above
+        snprintf(
+            probability_text,
+            sizeof(probability_text),
+            slot.precipitation < 10.0f
+                ? "%.1f"
+                : "%.0f",
+            slot.precipitation
+        );
+      } else {
+        snprintf(
+            probability_text,
+            sizeof(probability_text),
+            "-- %%"
         );
       }
 
@@ -1220,8 +1247,8 @@ inline void draw_hourly_forecast(
           it,
           center_x,
           precipitation_y,
-          "\U000F054A", // umbrella
-          &id(font_mdi_small),
+          "\U0000EBF1", // umbrella
+          &id(font_tabler_small),
           probability_text,
           &id(Inter_medium)
       );
@@ -1243,8 +1270,8 @@ inline void draw_last_refresh(
   const Size icon_size =
       measure_text(
           it,
-          "\U000F0450",
-          &id(font_mdi_small)
+          "\U0000EB13",
+          &id(font_tabler_small)
       );
 
   const Size text_size =
@@ -1267,11 +1294,277 @@ inline void draw_last_refresh(
       it,
       x,
       y,
-      "\U000F0450", // refresh
-      &id(font_mdi_small),
+      "\U0000EB13", // refresh
+      &id(font_tabler_small),
       last_refresh_time.c_str(),
       &id(Inter_medium),
-      2,
+      id(icon_value_gap),
       false
+  );
+}
+
+
+// ==================================================
+// Indoor climate (header bar)
+// ==================================================
+
+// The header center while no status text is set (the
+// systems-OK case): the on-board SHT4x temperature and
+// humidity, drawn like the header's other icon+text
+// groups and centered in the same span the title would
+// use. Drawn only once at least one reading has
+// arrived — until then the center stays empty, no
+// placeholders
+inline void draw_header_climate(
+    display::Display &it,
+    int left_x,
+    int right_x,
+    int bar_y,
+    int bar_height
+) {
+  const float temperature =
+      id(indoor_temperature).state;
+
+  const float humidity =
+      id(indoor_humidity).state;
+
+  if (isnan(temperature) && isnan(humidity)) {
+    return;
+  }
+
+  // The SHT4x reports °C; the display follows the
+  // weather entity's unit like every other
+  // temperature on the dashboard
+  char temperature_text[10];
+
+  if (isnan(temperature)) {
+    snprintf(
+        temperature_text,
+        sizeof(temperature_text),
+        "--%s",
+        temperature_unit_suffix()
+    );
+  } else {
+    snprintf(
+        temperature_text,
+        sizeof(temperature_text),
+        "%.0f%s",
+        display_temperature(
+            temp_c_to_entity(temperature)
+        ),
+        temperature_unit_suffix()
+    );
+  }
+
+  char humidity_text[8];
+
+  if (isnan(humidity)) {
+    snprintf(
+        humidity_text,
+        sizeof(humidity_text),
+        "-- %%"
+    );
+  } else {
+    snprintf(
+        humidity_text,
+        sizeof(humidity_text),
+        "%.0f %%",
+        humidity
+    );
+  }
+
+  const Size temperature_icon_size =
+      measure_text(
+          it,
+          "\U0000EF67", // thermometer
+          &id(font_tabler_small)
+      );
+
+  const Size temperature_text_size =
+      measure_text(
+          it,
+          temperature_text,
+          &id(Inter_medium)
+      );
+
+  const Size humidity_icon_size =
+      measure_text(
+          it,
+          "\U0000EA97", // droplet (humidity)
+          &id(font_tabler_small)
+      );
+
+  const Size humidity_text_size =
+      measure_text(
+          it,
+          humidity_text,
+          &id(Inter_medium)
+      );
+
+  // Icon↔text gap: the global icon_value_gap setting
+  // (GROUP_GAP between the two pairs stays local)
+  const int PAIR_GAP = id(icon_value_gap);
+  constexpr int GROUP_GAP = 18; // between the two pairs
+
+  const int temperature_pair_width =
+      temperature_icon_size.width + PAIR_GAP +
+      temperature_text_size.width;
+
+  const int humidity_pair_width =
+      humidity_icon_size.width + PAIR_GAP +
+      humidity_text_size.width;
+
+  const int total_width =
+      temperature_pair_width + GROUP_GAP +
+      humidity_pair_width;
+
+  const int row_height =
+      std::max(
+          std::max(
+              temperature_icon_size.height,
+              temperature_text_size.height
+          ),
+          std::max(
+              humidity_icon_size.height,
+              humidity_text_size.height
+          )
+      );
+
+  const int y =
+      bar_y + (bar_height - row_height) / 2;
+
+  const int start_x =
+      left_x +
+      (right_x - left_x - total_width) / 2;
+
+  draw_icon_text_pair(
+      it,
+      start_x,
+      y,
+      "\U0000EF67", // thermometer
+      &id(font_tabler_small),
+      temperature_text,
+      &id(Inter_medium),
+      PAIR_GAP,
+      false
+  );
+
+  draw_icon_text_pair(
+      it,
+      start_x + temperature_pair_width + GROUP_GAP,
+      y,
+      "\U0000EA97", // droplet (humidity)
+      &id(font_tabler_small),
+      humidity_text,
+      &id(Inter_medium),
+      PAIR_GAP,
+      false
+  );
+}
+
+
+// ==================================================
+// Shared header bar
+// ==================================================
+
+// The header bar every page draws: last-refresh
+// indicator left, battery level right, and centered
+// between them the given title — or, while the title
+// is empty (systems OK), the on-board SHT4x climate
+// readings. Extracted from the display lambda so the
+// heating page renders the identical header instead
+// of a diverging copy; the dashboard lambda keeps
+// only its content geometry
+inline void draw_header_bar(
+    display::Display &it,
+    const std::string &title
+) {
+  const int W = it.get_width();
+  const int H = it.get_height();
+
+  constexpr int MARGIN = 5;
+  constexpr int HEADER_INSET = 15;
+
+  const int HEADER_HEIGHT = H * 12 / 100;
+
+  // Center the title between the refresh indicator
+  // and the battery icon rather than across the full
+  // width, so its side gaps stay balanced
+  const Size refresh_icon_size =
+      measure_text(
+          it,
+          "\U0000EB13",
+          &id(font_tabler_small)
+      );
+
+  const Size refresh_text_size =
+      measure_text(
+          it,
+          last_refresh_time.c_str(),
+          &id(Inter_medium)
+      );
+
+  const int refresh_width =
+      refresh_icon_size.width + id(icon_value_gap) +
+      refresh_text_size.width;
+
+  const int battery_width =
+      battery_status_width(it);
+
+  const int title_left =
+      MARGIN + HEADER_INSET +
+      refresh_width + 12;
+
+  const int title_right =
+      W - MARGIN - HEADER_INSET -
+      battery_width - 12;
+
+  const int title_max_width =
+      title_right - title_left;
+
+  if (title.empty()) {
+    // Systems OK: no status text — the header
+    // center shows the on-board SHT4x readings
+    // instead, centered in the same span the
+    // title would use
+    draw_header_climate(
+        it,
+        title_left,
+        title_right,
+        MARGIN,
+        HEADER_HEIGHT
+    );
+  } else {
+    const std::string fitted =
+        fit_text(
+            it,
+            title,
+            &id(Inter_medium),
+            title_max_width
+        );
+
+    it.print(
+        (title_left + title_right) / 2,
+        MARGIN + HEADER_HEIGHT / 2,
+        &id(Inter_medium),
+        display::TextAlign::CENTER,
+        fitted.c_str()
+    );
+  }
+
+  draw_last_refresh(
+      it,
+      MARGIN + HEADER_INSET,
+      MARGIN,
+      HEADER_HEIGHT
+  );
+
+  // Battery level in the top right corner;
+  // hidden while at 100%
+  draw_battery_status(
+      it,
+      W - MARGIN - HEADER_INSET,
+      MARGIN,
+      HEADER_HEIGHT
   );
 }

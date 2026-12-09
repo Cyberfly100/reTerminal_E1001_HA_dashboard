@@ -15,14 +15,14 @@ From `states.weather.forecast_home.attributes`:
 |---|---|---|
 | `temperature` | `10.7` | ✅ big current temperature |
 | `humidity` | `79` | ✅ humidity row |
-| `wind_speed` | `25.9` (km/h) | ✅ wind row |
+| `wind_speed` | `25.9` (kmh) | ✅ wind row |
 | `uv_index` | `0.0` | — (superseded, see below) |
 | `cloud_coverage` | `99.5` | — |
 | `dew_point` | `7.3` | — |
 | `pressure` | `1008.0` hPa | — |
 | `wind_bearing` | `172.0` | — |
 | `wind_gust_speed` | `47.5` | — |
-| `wind_speed_unit` | `km/h` | ✅ feels-like unit normalization |
+| `wind_speed_unit` | `kmh` | ✅ feels-like unit normalization |
 | `temperature_unit` | `°C` | ✅ °C/°F handling (feels-like conversion, display suffixes) |
 
 Notes:
@@ -33,8 +33,8 @@ Notes:
   the current value empty while the rest of the panel was already filled.
   The current UV now comes from the first hourly forecast slot instead
   (same data source, same refresh cycle).
-- `wind_speed_unit` depends on the HA unit system (km/h metric, mph US) —
-  the feels-like calculation normalizes to km/h before applying the
+- `wind_speed_unit` depends on the HA unit system (kmh metric, mph US) —
+  the feels-like calculation normalizes to kmh before applying the
   wind-chill formula.
 - `temperature_unit` likewise follows the unit system (°C metric, °F US).
   The feels-like formulas are expressed in °C; a `temperature_unit`
@@ -75,6 +75,12 @@ uv_index ✅, temperature, wind_gust_speed, wind_speed, precipitation, humidity`
   dashboard treats *absent* as unknown (the `-1` sentinel becomes `NAN`
   in C++, distinct from a genuine `0` % chance) — with
   `hide_missing: 'true'` the row is hidden while no slot serves it.
+- `precipitation` (mm for the slot's hour) is the fallback for providers
+  without a probability (e.g. Open-Meteo): when a slot has no
+  `precipitation_probability` but a `precipitation` amount, the umbrella
+  row shows it as `0.5 mm` (one decimal below 10 mm, integer above).
+  The probability always wins when both are present. Same `-1` → `NAN`
+  sentinel handling; the row is hidden only when neither field is served.
 - Entries are "next N hours from now" (not "today"), and `datetime` is UTC.
 - Pre-existing quirk (unrelated to UV): fetched at night, the display slots are
   all night hours (four in the split layout, eight in the wide one).
