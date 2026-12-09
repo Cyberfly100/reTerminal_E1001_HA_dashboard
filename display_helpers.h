@@ -340,6 +340,14 @@ inline void draw_icon_box(
 // Icon + text pair (centered or left-aligned)
 // ==================================================
 
+// The default gap is the dashboard's single icon↔value
+// setting: the icon_value_gap substitution feeds the
+// icon_value_gap global (globals: in the YAML), and
+// every icon+value pair — humidity, wind, feels like,
+// UV, low/high, the header groups, the battery
+// percentage, the refresh time, the hourly strip's
+// precipitation — follows that one value. An explicit
+// gap argument still wins, for pairs that opt out
 inline void draw_icon_text_pair(
     display::Display &it,
     int x,
@@ -348,7 +356,7 @@ inline void draw_icon_text_pair(
     display::BaseFont *icon_font,
     const char *text,
     display::BaseFont *text_font,
-    int gap = 2,
+    int gap = id(icon_value_gap),
     bool centered = true
 ) {
   const Size icon_size =

@@ -262,7 +262,7 @@ inline int battery_status_width(display::Display &it) {
           battery_glyph(level),
           &id(font_tabler_small)
       ).width +
-      2 +
+      id(icon_value_gap) +
       measure_text(
           it,
           text,
@@ -324,14 +324,14 @@ inline void draw_battery_status(
   draw_icon_text_pair(
       it,
       right_x -
-          icon_size.width - 2 -
+          icon_size.width - id(icon_value_gap) -
           text_size.width,
       y,
       glyph,
       &id(font_tabler_small),
       text,
       &id(Inter_medium),
-      2,
+      id(icon_value_gap),
       false
   );
 }

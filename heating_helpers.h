@@ -519,9 +519,9 @@ inline void draw_heating_page(
 
     // Arrow between current and target, hugging
     // the target text with the usual icon↔text
-    // pair gap
+    // pair gap (the global icon_value_gap setting)
     it.print(
-        target_x - 2 - arrow_size.width,
+        target_x - id(icon_value_gap) - arrow_size.width,
         mid_y - arrow_size.height / 2,
         &id(font_tabler_small),
         display::TextAlign::TOP_LEFT,

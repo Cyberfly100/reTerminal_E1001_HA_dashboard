@@ -88,6 +88,16 @@ substitutions:
   # entity's temperature_unit attribute
   temperature_unit: '°C'
 
+  # Horizontal gap in pixels between an icon and the
+  # value drawn next to it — the single knob for every
+  # icon↔value pair on the display: humidity, wind
+  # speed, feels like (the hand icon), UV, today's
+  # low/high, the header's thermometer/droplet and
+  # refresh pairs, the battery percentage and the
+  # heating page's current→target arrow. The helper
+  # headers read it from the icon_value_gap global
+  icon_value_gap: '8'
+
   # Thermostats for the heating page: up to four
   # climate.* entities, one row per room. Disable a
   # slot with 'false'; an empty name derives from the
@@ -379,6 +389,15 @@ globals:
     type: bool
     restore_value: false
     initial_value: '${hide_missing}'
+
+  # Horizontal icon↔value gap for the helper headers
+  # (substitutions only expand inside the YAML text, so
+  # the headers read this global — the same bridge as
+  # demo_mode_enabled)
+  - id: icon_value_gap
+    type: int
+    restore_value: false
+    initial_value: '${icon_value_gap}'
 
   # Battery saver state (see sleep_helpers.h and
   # docs/battery-saver-plan.md); the seconds values

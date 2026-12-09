@@ -668,7 +668,7 @@ inline int draw_current_weather(
         &id(font_tabler_small),
         humidity_text,
         &id(Inter_medium),
-        2,
+        id(icon_value_gap),
         false
     );
   }
@@ -710,7 +710,7 @@ inline int draw_current_weather(
         &id(font_tabler_small),
         wind_text,
         &id(Inter_medium),
-        2,
+        id(icon_value_gap),
         false
     );
   }
@@ -795,10 +795,12 @@ inline int draw_current_weather(
   constexpr int LOWHIGH_GAP = 10;
 
   const int pair_width_low =
-      arrow_size.width + 2 + low_text_size.width;
+      arrow_size.width + id(icon_value_gap) +
+      low_text_size.width;
 
   const int pair_width_high =
-      arrow_size.width + 2 + high_text_size.width;
+      arrow_size.width + id(icon_value_gap) +
+      high_text_size.width;
 
   // The big temperature ends one section gap above
   // the shared row grid, on the same bottom line as
@@ -830,7 +832,7 @@ inline int draw_current_weather(
       &id(font_tabler_small),
       low_text,
       &id(Inter_medium),
-      2,
+      id(icon_value_gap),
       false
   );
 
@@ -842,7 +844,7 @@ inline int draw_current_weather(
       &id(font_tabler_small),
       high_text,
       &id(Inter_medium),
-      2,
+      id(icon_value_gap),
       false
   );
 
@@ -943,10 +945,12 @@ inline int draw_current_weather(
       );
 
   const int feels_pair_width =
-      feels_icon_size.width + 2 + feels_text_size.width;
+      feels_icon_size.width + id(icon_value_gap) +
+      feels_text_size.width;
 
   const int uv_pair_width =
-      uv_icon_size.width + 2 + uv_text_size.width;
+      uv_icon_size.width + id(icon_value_gap) +
+      uv_text_size.width;
 
   // UV hidden entirely (auto-hide mode) while neither
   // the current value nor the day's max is known;
@@ -975,7 +979,7 @@ inline int draw_current_weather(
       &id(font_tabler_small),
       feels_text,
       &id(Inter_medium),
-      2,
+      id(icon_value_gap),
       false
   );
 
@@ -1002,7 +1006,8 @@ inline int draw_current_weather(
     );
 
     it.print(
-        uv_icon_x + uv_icon_size.width + 2,
+        uv_icon_x + uv_icon_size.width +
+            id(icon_value_gap),
         details_y,
         &id(Inter_medium),
         display::TextAlign::TOP_LEFT,
@@ -1293,7 +1298,7 @@ inline void draw_last_refresh(
       &id(font_tabler_small),
       last_refresh_time.c_str(),
       &id(Inter_medium),
-      2,
+      id(icon_value_gap),
       false
   );
 }
@@ -1396,7 +1401,9 @@ inline void draw_header_climate(
           &id(Inter_medium)
       );
 
-  constexpr int PAIR_GAP = 2;   // icon ↔ text, as elsewhere
+  // Icon↔text gap: the global icon_value_gap setting
+  // (GROUP_GAP between the two pairs stays local)
+  const int PAIR_GAP = id(icon_value_gap);
   constexpr int GROUP_GAP = 18; // between the two pairs
 
   const int temperature_pair_width =
@@ -1498,7 +1505,7 @@ inline void draw_header_bar(
       );
 
   const int refresh_width =
-      refresh_icon_size.width + 2 +
+      refresh_icon_size.width + id(icon_value_gap) +
       refresh_text_size.width;
 
   const int battery_width =
