@@ -9,13 +9,13 @@ substitutions:
   # Any weather.* entity works; fields the provider
   # does not serve degrade to placeholders (see
   # docs/weather-data.md for the field matrix)
-  weather_entity: weather.forecast_home
+  weather_entity: weather.open_meteo
 
   # Calendars merged into the right panel; disable
   # any of them with 'false'
   calendar_1_enabled: 'true'
-  calendar_1_entity: calendar.family
-  calendar_2_enabled: 'true'
+  calendar_1_entity: calendar.mausi_mausi
+  calendar_2_enabled: 'false'
   calendar_2_entity: calendar.birthdays
   calendar_3_enabled: 'false'
   calendar_3_entity: calendar.holidays
@@ -1330,11 +1330,11 @@ display:
 
       constexpr int MARGIN = 5;
       constexpr int GAP = 10;
-      constexpr int CORNER_RADIUS = 10;
+      constexpr int CORNER_RADIUS = 2;
       constexpr int HEADER_INSET = 15;
 
       // Header
-      const int HEADER_HEIGHT = H * 15 / 100;
+      const int HEADER_HEIGHT = H * 12 / 100;
 
       // Content
       const int CONTENT_Y =
@@ -1369,7 +1369,7 @@ display:
       // Status text from Home Assistant, or the
       // default if no state has arrived yet; demo mode
       // shows its canned status instead (substitution)
-      std::string status_text = "all systems nominal";
+      std::string status_text = "";
 
       if (${demo_mode}) {
         status_text = "${demo_status}";

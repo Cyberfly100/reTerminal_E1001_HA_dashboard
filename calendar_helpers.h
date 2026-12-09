@@ -146,8 +146,12 @@ inline void parse_calendar_events(JsonArrayConst events) {
           end.substr(11, 5);
     }
 
+    // Emoji are not in the Latin-only fonts and would
+    // render as empty boxes on the panel
     event.summary =
-        item["summary"].as<std::string>();
+        strip_emoji(
+            item["summary"].as<std::string>()
+        );
 
     calendar_events.push_back(event);
     count++;
@@ -732,12 +736,10 @@ inline void draw_calendar(
       snprintf(
           header_text,
           sizeof(header_text),
-          "%s, %s %d",
+          "%s",
           weekday_name(
               iso_weekday(year, month, day)
-          ),
-          month_name(month),
-          day
+          )
       );
 
       it.print(
@@ -748,13 +750,14 @@ inline void draw_calendar(
           header_text
       );
 
-      char week_text[16];
+      char day_text[32];
 
       snprintf(
-          week_text,
-          sizeof(week_text),
-          "Week %d",
-          iso_week_number(year, month, day)
+          day_text,
+          sizeof(day_text),
+          "%d.%d.",
+          day,
+          month
       );
 
       it.print(
@@ -762,7 +765,7 @@ inline void draw_calendar(
           y,
           &id(Inter_medium),
           display::TextAlign::TOP_RIGHT,
-          week_text
+          day_text
       );
 
       y += header_size.height + EVENT_ROW_GAP;

@@ -12,13 +12,13 @@
 // ISO weekday, 1 = Monday .. 7 = Sunday
 inline const char *weekday_name(int weekday) {
   static const char *names[7] = {
-      "Monday",
-      "Tuesday",
-      "Wednesday",
-      "Thursday",
-      "Friday",
-      "Saturday",
-      "Sunday"
+      "Montag",
+      "Dienstag",
+      "Mittwoch",
+      "Dönerstag",
+      "Freitag",
+      "Samstag",
+      "Sonntag"
   };
 
   return names[weekday - 1];
@@ -26,9 +26,9 @@ inline const char *weekday_name(int weekday) {
 
 inline const char *month_name(int month) {
   static const char *names[12] = {
-      "Jan", "Feb", "Mar", "Apr",
-      "May", "Jun", "Jul", "Aug",
-      "Sep", "Oct", "Nov", "Dec"
+      "Januar", "Februar", "März", "April",
+      "Mai", "Juni", "Juli", "August",
+      "September", "Oktober", "November", "Dezember"
   };
 
   return names[month - 1];
@@ -379,6 +379,92 @@ inline void draw_icon_text_pair(
       display::TextAlign::TOP_LEFT,
       text
   );
+}
+
+
+// ==================================================
+// Strip emoji (fonts only carry Latin glyphs, so
+// emoji would render as empty boxes)
+// ==================================================
+
+// Removes emoji codepoints (and their joiners / variation
+// selectors) from a UTF-8 string, then collapses the runs
+// of spaces they leave behind and trims both ends
+inline std::string strip_emoji(
+    const std::string &in
+) {
+  std::string out;
+  out.reserve(in.size());
+
+  size_t i = 0;
+
+  while (i < in.size()) {
+    const unsigned char c =
+        static_cast<unsigned char>(in[i]);
+
+    size_t len = 1;
+    uint32_t cp = c;
+
+    if (c >= 0xF0) {
+      len = 4;
+      cp = c & 0x07;
+    } else if (c >= 0xE0) {
+      len = 3;
+      cp = c & 0x0F;
+    } else if (c >= 0xC0) {
+      len = 2;
+      cp = c & 0x1F;
+    } else if (c >= 0x80) {
+      // Stray continuation byte: drop it
+      i++;
+      continue;
+    }
+
+    if (i + len > in.size()) {
+      // Truncated sequence at the end: drop it
+      break;
+    }
+
+    for (size_t k = 1; k < len; k++) {
+      cp =
+          (cp << 6) |
+          (static_cast<unsigned char>(in[i + k]) & 0x3F);
+    }
+
+    const bool emoji =
+        (cp >= 0x1F000 && cp <= 0x1FAFF) ||  // pictographs, flags
+        (cp >= 0x2600 && cp <= 0x27BF) ||    // symbols, dingbats
+        (cp >= 0x2B00 && cp <= 0x2BFF) ||    // stars, arrows
+        (cp >= 0x2300 && cp <= 0x23FF) ||    // watch, hourglass
+        (cp >= 0xFE00 && cp <= 0xFE0F) ||    // variation selectors
+        (cp >= 0xE0020 && cp <= 0xE007F) ||  // tag characters
+        cp == 0x200D ||                      // zero width joiner
+        cp == 0x20E3 ||                      // keycap combiner
+        cp == 0x203C ||                      // !!
+        cp == 0x2049;                        // !?
+
+    if (!emoji) {
+      // Collapse consecutive spaces
+      if (
+          c == ' ' &&
+          (out.empty() || out.back() == ' ')
+      ) {
+        i += len;
+        continue;
+      }
+
+      out.append(in, i, len);
+    }
+
+    i += len;
+  }
+
+  // Trim trailing space
+  while (!out.empty() && out.back() == ' ') {
+    out.pop_back();
+  }
+
+  return out;
 }
 
 

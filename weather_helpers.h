@@ -174,10 +174,10 @@ inline void set_last_refresh(
   snprintf(
       buffer,
       sizeof(buffer),
-      "%s, %s %d, %02d:%02d",
+      "%s %d. %s %02d:%02d",
       weekday_name(weekday),
-      month_name(now.month),
       now.day_of_month,
+      month_name(now.month),
       now.hour,
       now.minute
   );
@@ -1221,8 +1221,8 @@ inline void draw_hourly_forecast(
             probability_text,
             sizeof(probability_text),
             slot.precipitation < 10.0f
-                ? "%.1f mm"
-                : "%.0f mm",
+                ? "%.1f"
+                : "%.0f",
             slot.precipitation
         );
       } else {
