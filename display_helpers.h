@@ -133,7 +133,7 @@ inline void grey_rectangle(
     // corner centers share the lattice phase of the
     // left/top ones, so all four corners render
     // identically instead of being shifted by a pixel
-    if ((w & 1) == 0) {
+    if ((w & 2) == 0) {
       w--;
     }
 
@@ -558,21 +558,4 @@ inline void page_prev() {
   ESP_LOGI("display", "Page -> %d", id(current_page));
 
   id(epaper_display).update();
-}
-
-// The heating page: only a big centered ":)" —
-// full-screen, no header, no data. Centered with the
-// same measure-then-place idiom as the other draw
-// helpers (TextAlign::TOP_LEFT plus computed x/y)
-inline void draw_heating_page(display::Display &it) {
-  const Size size =
-      measure_text(it, ":)", &id(Montserrat_large));
-
-  it.print(
-      (it.get_width() - size.width) / 2,
-      (it.get_height() - size.height) / 2,
-      &id(Montserrat_large),
-      display::TextAlign::TOP_LEFT,
-      ":)"
-  );
 }

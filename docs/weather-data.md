@@ -15,14 +15,14 @@ From `states.weather.forecast_home.attributes`:
 |---|---|---|
 | `temperature` | `10.7` | ✅ big current temperature |
 | `humidity` | `79` | ✅ humidity row |
-| `wind_speed` | `25.9` (km/h) | ✅ wind row |
+| `wind_speed` | `25.9` (kmh) | ✅ wind row |
 | `uv_index` | `0.0` | — (superseded, see below) |
 | `cloud_coverage` | `99.5` | — |
 | `dew_point` | `7.3` | — |
 | `pressure` | `1008.0` hPa | — |
 | `wind_bearing` | `172.0` | — |
 | `wind_gust_speed` | `47.5` | — |
-| `wind_speed_unit` | `km/h` | ✅ feels-like unit normalization |
+| `wind_speed_unit` | `kmh` | ✅ feels-like unit normalization |
 | `temperature_unit` | `°C` | ✅ °C/°F handling (feels-like conversion, display suffixes) |
 
 Notes:
@@ -33,8 +33,8 @@ Notes:
   the current value empty while the rest of the panel was already filled.
   The current UV now comes from the first hourly forecast slot instead
   (same data source, same refresh cycle).
-- `wind_speed_unit` depends on the HA unit system (km/h metric, mph US) —
-  the feels-like calculation normalizes to km/h before applying the
+- `wind_speed_unit` depends on the HA unit system (kmh metric, mph US) —
+  the feels-like calculation normalizes to kmh before applying the
   wind-chill formula.
 - `temperature_unit` likewise follows the unit system (°C metric, °F US).
   The feels-like formulas are expressed in °C; a `temperature_unit`

@@ -2,6 +2,11 @@
 
 #include "display_helpers.h"
 
+// The header bar's battery group lives in
+// battery_helpers.h (acyclic: it includes only
+// display_helpers)
+#include "battery_helpers.h"
+
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -202,10 +207,10 @@ inline float daily_uv_max = NAN;
 // ==================================================
 
 // Multiplier from the weather entity's wind speed
-// unit to km/h; the unit depends on the Home
-// Assistant unit system (km/h in metric, mph in US
+// unit to kmh; the unit depends on the Home
+// Assistant unit system (kmh in metric, mph in US
 // customary). An unknown or not-yet-arrived unit is
-// treated as km/h, the metric default
+// treated as kmh, the metric default
 inline float wind_unit_factor() {
   const std::string &unit =
       id(met_wind_speed_unit).state;
@@ -221,7 +226,7 @@ inline float wind_unit_factor() {
   return 1.0f;
 }
 
-// Live wind speed normalized to km/h
+// Live wind speed normalized to kmh
 inline float wind_speed_kmh() {
   const float speed = id(met_wind_speed).state;
 
@@ -287,7 +292,7 @@ inline bool hide_missing_fields() {
 
 // Apparent temperature from the two commonly used
 // approximations: the Environment Canada wind chill
-// formula for T <= 10 °C with wind >= 4.8 km/h, and
+// formula for T <= 10 °C with wind >= 4.8 kmh, and
 // the Rothfusz heat index regression for
 // T >= 27 °C with humidity >= 40 %. In between (or
 // with an input missing) it falls back to the air
@@ -455,10 +460,10 @@ inline int draw_current_weather(
 
   // Display unit for wind: the entity's unit, or the
   // metric default before it has arrived (the demo data
-  // is in km/h, matching the default)
+  // is in kmh, matching the default)
   const std::string wind_unit =
       id(met_wind_speed_unit).state.empty()
-          ? "km/h"
+          ? "kmh"
           : id(met_wind_speed_unit).state;
 
 
@@ -526,7 +531,7 @@ inline int draw_current_weather(
   const Size row_text_size =
       measure_text(
           it,
-          "00.0 km/h",
+          "00.0 kmh",
           &id(Inter_medium)
       );
 
@@ -1447,5 +1452,112 @@ inline void draw_header_climate(
       &id(Inter_medium),
       PAIR_GAP,
       false
+  );
+}
+
+
+// ==================================================
+// Shared header bar
+// ==================================================
+
+// The header bar every page draws: last-refresh
+// indicator left, battery level right, and centered
+// between them the given title — or, while the title
+// is empty (systems OK), the on-board SHT4x climate
+// readings. Extracted from the display lambda so the
+// heating page renders the identical header instead
+// of a diverging copy; the dashboard lambda keeps
+// only its content geometry
+inline void draw_header_bar(
+    display::Display &it,
+    const std::string &title
+) {
+  const int W = it.get_width();
+  const int H = it.get_height();
+
+  constexpr int MARGIN = 5;
+  constexpr int HEADER_INSET = 15;
+
+  const int HEADER_HEIGHT = H * 12 / 100;
+
+  // Center the title between the refresh indicator
+  // and the battery icon rather than across the full
+  // width, so its side gaps stay balanced
+  const Size refresh_icon_size =
+      measure_text(
+          it,
+          "\U000F0450",
+          &id(font_mdi_small)
+      );
+
+  const Size refresh_text_size =
+      measure_text(
+          it,
+          last_refresh_time.c_str(),
+          &id(Inter_medium)
+      );
+
+  const int refresh_width =
+      refresh_icon_size.width + 2 +
+      refresh_text_size.width;
+
+  const int battery_width =
+      battery_status_width(it);
+
+  const int title_left =
+      MARGIN + HEADER_INSET +
+      refresh_width + 12;
+
+  const int title_right =
+      W - MARGIN - HEADER_INSET -
+      battery_width - 12;
+
+  const int title_max_width =
+      title_right - title_left;
+
+  if (title.empty()) {
+    // Systems OK: no status text — the header
+    // center shows the on-board SHT4x readings
+    // instead, centered in the same span the
+    // title would use
+    draw_header_climate(
+        it,
+        title_left,
+        title_right,
+        MARGIN,
+        HEADER_HEIGHT
+    );
+  } else {
+    const std::string fitted =
+        fit_text(
+            it,
+            title,
+            &id(Inter_medium),
+            title_max_width
+        );
+
+    it.print(
+        (title_left + title_right) / 2,
+        MARGIN + HEADER_HEIGHT / 2,
+        &id(Inter_medium),
+        display::TextAlign::CENTER,
+        fitted.c_str()
+    );
+  }
+
+  draw_last_refresh(
+      it,
+      MARGIN + HEADER_INSET,
+      MARGIN,
+      HEADER_HEIGHT
+  );
+
+  // Battery level in the top right corner;
+  // hidden while at 100%
+  draw_battery_status(
+      it,
+      W - MARGIN - HEADER_INSET,
+      MARGIN,
+      HEADER_HEIGHT
   );
 }

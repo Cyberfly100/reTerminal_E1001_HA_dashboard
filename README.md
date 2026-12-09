@@ -32,7 +32,7 @@ No Home Assistant wiring yet? Set `demo_mode: 'true'` and the dashboard fills fr
 │   ✋ 18°C  🕶 3.2/5.8        │  ─────────────   Birthday x   │
 │                              │  Tuesday, Oct 25     Week 43  │
 │   💧 74 %                    │  ...                          │
-│   💨 12.5 km/h               │                               │
+│   💨 12.5 kmh               │                               │
 │                              │                               │
 │  15:00 ⛅ 16°C ☂ 10 %  ... 4 hourly forecast slots          │
 └──────────────────────────────┴───────────────────────────────┘
@@ -43,6 +43,23 @@ No Home Assistant wiring yet? Set `demo_mode: 'true'` and the dashboard fills fr
 - **Left panel, hourly forecast:** four 3-hour slots at +0/+3/+6/+9 hours: time, condition icon, temperature, precipitation probability. Rows whose field the weather provider does not serve are hidden automatically (toggle via the `hide_missing` substitution). Without calendar content the strip doubles to eight 2-hour slots (+0…+14 h, roughly a 16 h awake window).
 - **Right panel, calendar:** next 14 days from up to four calendars (substitutions at the top of the YAML; defaults use two), merged and deduplicated, grouped under day headers with ISO week numbers. All-day events supported, and multi-day events span: one row under every covered day, the start time on the first, the end time on the last, a continuation dash between — an event already running when the window opened appears under today. Without any calendar content (every calendar disabled, or a refresh cycle in which every enabled calendar answered with zero events — a genuinely quiet week) the weather panel widens to the full content width, the current-weather group centered within, and the hourly strip showing its full eight 2-hour slots. A failed or timed-out calendar fetch keeps the split layout instead of surprise-flipping it.
 - **Battery warning screen:** below 20 % the whole dashboard is replaced by a large "Battery low - please charge the device" screen.
+
+The two white buttons flip to a second page (middle = next, left = previous, wrap-around; every boot/wake starts back on the dashboard):
+
+```
+┌──────────────────────────────────────────────────────────────┐
+│ ⟳ Tue, Oct 12, 14:32          Heizung                 🔋 76% │  header
+├──────────────────────────────────────────────────────────────┤
+│                                                              │
+│  Wohnzimmer          21.5°    →    22.0°             🔥      │
+│  Schlafzimmer        18.0°    →    19.0°             🔥      │
+│  Bad                 20.0°    →    21.5°                     │
+│  Küche               17.0°    →    --°               ⏻      │
+│                                                              │
+└──────────────────────────────────────────────────────────────┘
+```
+
+- **Heating page:** one row per room thermostat (up to four `climate.*` entities via the `climate_N_*` substitutions): room name, current temperature → target, and a state icon (fire = heating, snowflake = cooling, power = off; an idle room keeps a clean row). Rows without data stay hidden; if no room has data the box shows "Keine Thermostat-Daten". Read-only — temperatures are displayed, not controlled. The data path is push-based (no fetch tickets): climate entities have no get-state service, so HA simply pushes their states on connect and on every change, which also covers every battery-saver wake.
 
 ## Files
 
@@ -56,6 +73,7 @@ No Home Assistant wiring yet? Set `demo_mode: 'true'` and the dashboard fills fr
 | `sleep_helpers.h` | Battery saver: EXT1 button wake, deep sleep entry, awake-window accounting, HA button replay |
 | `fetch_helpers.h` | Refresh fetch bookkeeping: per-fetch tickets, redraw trigger, hang watchdog |
 | `demo_helpers.h` | Canned data for `demo_mode`. The full layout without any HA wiring |
+| `heating_helpers.h` | Thermostat data structs, hvac mode/action → icon mapping, heating page drawing |
 | `secrets.yaml.sample` | Throwaway but format-valid secrets to copy to `secrets.yaml` |
 | `docs/` | [community-plan.md](docs/community-plan.md) (roadmap), [testing.md](docs/testing.md) (test matrix), [weather-data.md](docs/weather-data.md) (Met.no field availability reference) |
 | `fonts/` | `Montserrat-Black.ttf`, `materialdesignicons-webfont.ttf` (Inter is pulled from Google Fonts at build time) |
@@ -94,11 +112,11 @@ The entities everything points at are substitutions at the top of the YAML. `wea
 
 Sensors (`weather.forecast_home` attributes): temperature, humidity, wind speed, condition, wind speed unit are all pushed from HA, and are all inputs to the feels-like calculation. For *display*, every current-weather value prefers the live attribute but falls back to the first hourly forecast slot (the current hour) until that attribute has arrived: the attribute pushes are not tied to the refresh cycle and can lag behind the first fetch-based redraws after boot, so the fallback keeps the panel fully populated from the very first successful refresh. **Feels like** is computed locally on the device (template sensor) from temperature, humidity and wind speed:
 
-- **≤ 10 °C & wind ≥ 4.8 km/h** → Environment Canada wind chill formula,
+- **≤ 10 °C & wind ≥ 4.8 kmh** → Environment Canada wind chill formula,
 - **≥ 27 °C & RH ≥ 40 %** → Rothfusz heat index regression,
 - otherwise ≈ air temperature (input missing → that branch is skipped).
 
-Wind speed is normalized to km/h first (the entity may report km/h, m/s or mph depending on the HA unit system). Temperatures likewise work in the entity's unit system: a `temperature_unit` attribute sensor detects °C vs °F, the feels-like formulas (expressed in °C) convert at the boundary, and the display suffixes follow automatically. The only static piece is the Feels Like sensor's unit label, set via the `temperature_unit` substitution. The sensor recomputes immediately whenever any input changes (`on_value` → `component.update`), with a 60 s poll as a backstop, so any display redraw after the HA states arrive shows a value.
+Wind speed is normalized to kmh first (the entity may report kmh, m/s or mph depending on the HA unit system). Temperatures likewise work in the entity's unit system: a `temperature_unit` attribute sensor detects °C vs °F, the feels-like formulas (expressed in °C) convert at the boundary, and the display suffixes follow automatically. The only static piece is the Feels Like sensor's unit label, set via the `temperature_unit` substitution. The sensor recomputes immediately whenever any input changes (`on_value` → `component.update`), with a 60 s poll as a backstop, so any display redraw after the HA states arrive shows a value.
 
 The UV row shows `🕶 3.2/5.8`: current value, slash, day's max, same font size ("3.2 out of 5.8"). The current value comes from the first hourly forecast slot (the current hour) and the max from the daily forecast's `uv_index` (today's entry, which Met.no provides for roughly the next 4 days), so both values arrive with the dashboard's own refresh cycle instead of depending on the separately pushed live attribute. Which fields are available in which data path is documented in [docs/weather-data.md](docs/weather-data.md).
 
@@ -137,6 +155,7 @@ Point the substitutions at the top of the YAML at your instance; the defaults sh
 |---|---|
 | `weather_entity` | Current weather + forecasts (needs `temperature`, `humidity`, `wind_speed` attributes and `weather.get_forecasts` support; fields like UV degrade gracefully. See [docs/weather-data.md](docs/weather-data.md)) |
 | `calendar_1_entity` … `calendar_4_entity` (+ `calendar_N_enabled`) | Calendar panel, via `calendar.get_events`; any of them can be disabled with `'false'`. With all four off (or a refresh cycle in which every enabled calendar answered with no events), the weather panel widens to the full content width |
+| `climate_1_entity` … `climate_4_entity` (+ `climate_N_name`, `climate_N_enabled`) | Heating page rows, one per room thermostat: current/target temperature and hvac mode/action, pushed from HA (no fetch tickets). Any slot can be disabled with `'false'`; an empty name derives from the entity id; a slot whose entity does not exist simply stays hidden |
 | `dashboard_status_entity` | Header status text; while it is unset (systems OK) the header center shows the on-board SHT4x temperature/humidity instead |
 | `hide_missing` | `'true'` (default): hide rows whose field the provider does not serve instead of drawing placeholders. The low/high row is the exception: it anchors the row grid and always renders, a missing side showing `--°` |
 | `temperature_unit` | Unit label of the exposed Feels Like sensor (`'°C'`/`'°F'`); everything else adapts automatically from the entity's `temperature_unit` attribute |

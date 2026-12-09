@@ -2,6 +2,7 @@
 
 #include "weather_helpers.h"
 #include "calendar_helpers.h"
+#include "heating_helpers.h"
 
 #include <algorithm>
 #include <string>
@@ -15,7 +16,7 @@
 // Home Assistant fetches, so the layout can be tried
 // with no HA wiring at all (see docs/testing.md).
 // Enabled via the demo_mode substitution in the YAML;
-// the values are in "entity units" (°C, km/h) unless
+// the values are in "entity units" (°C, kmh) unless
 // the temperature_unit substitution says °F — the
 // display and the feels-like formulas then treat them
 // as such
@@ -260,6 +261,28 @@ inline void load_demo_data() {
   calendar_fetches_dispatched = 1;
   calendar_fetches_succeeded = 1;
 
+  // Canned thermostats for the heating page: one room
+  // per row state the rendering must handle — actively
+  // heating, heating toward a target, idle at target,
+  // and off without a target. "thermostats" in
+  // demo_missing leaves the list empty, which the
+  // heating page renders as its empty state
+  demo_thermostats.clear();
+
+  if (!demo_field_missing("thermostats")) {
+    demo_thermostats.push_back(
+        {"Wohnzimmer", 21.5f, 22.0f, "heat", "heating"});
+
+    demo_thermostats.push_back(
+        {"Schlafzimmer", 18.0f, 19.0f, "heat", "heating"});
+
+    demo_thermostats.push_back(
+        {"Bad", 20.0f, 21.5f, "heat", "idle"});
+
+    demo_thermostats.push_back(
+        {"Küche", 17.0f, NAN, "off", "off"});
+  }
+
   const auto now = id(home_time).now();
 
   if (now.is_valid()) {
@@ -268,8 +291,9 @@ inline void load_demo_data() {
 
   ESP_LOGI(
       "demo",
-      "Loaded demo data: %d slots, %d events",
+      "Loaded demo data: %d slots, %d events, %d thermostats",
       static_cast<int>(forecast_slots.size()),
-      static_cast<int>(calendar_events.size())
+      static_cast<int>(calendar_events.size()),
+      static_cast<int>(demo_thermostats.size())
   );
 }

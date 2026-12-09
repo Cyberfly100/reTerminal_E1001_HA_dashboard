@@ -41,8 +41,9 @@ substitutions:
   # rows with hide_missing, placeholders otherwise) can
   # then be tested without any HA wiring. Field names:
   # uv, humidity, wind, low, high, uvmax, precipitation,
-  # calendars (the last one empties the calendar panel,
-  # switching the layout to full-width weather)
+  # thermostats, calendars (thermostats empties the
+  # heating page's rows; calendars empties the calendar
+  # panel, switching the layout to full-width weather)
   demo_status: 'Demo mode — canned data'
   demo_missing: ''
 
@@ -87,6 +88,23 @@ substitutions:
   # entity's temperature_unit attribute
   temperature_unit: '°C'
 
+  # Thermostats for the heating page: up to four
+  # climate.* entities, one row per room. Disable a
+  # slot with 'false'; an empty name derives from the
+  # entity id
+  climate_1_enabled: 'true'
+  climate_1_entity: climate.hm_cc_rt_dn_teq0828733
+  climate_1_name: 'Wohnzimmer'
+  climate_2_enabled: 'true'
+  climate_2_entity: climate.wz_fenster
+  climate_2_name: ''
+  climate_3_enabled: 'true'
+  climate_3_entity: climate.wz_bett
+  climate_3_name: ''
+  climate_4_enabled: 'true'
+  climate_4_entity: climate.hm_cc_rt_dn_leq1084632
+  climate_4_name: ''
+
 esphome:
   name: reterminal-e1001-entrance
   friendly_name: reterminal_e1001_entrance
@@ -98,6 +116,7 @@ esphome:
     - sleep_helpers.h
     - fetch_helpers.h
     - demo_helpers.h
+    - heating_helpers.h
   on_boot:
     # Enable the battery measurement bridge early
     # (before component setup) with settle time, so
@@ -516,6 +535,16 @@ font:
       - "\U000F0A4F" # hand (feels like)
       - "\U000F04E0" # sunglasses (UV index)
       - "\U000F0504" # thermometer (header indoor climate)
+      # Heating page: fire/snowflake/power state icons,
+      # arrow-right current→target. Codepoints verified
+      # against the bundled font's cmap — the MDI fonts
+      # list glyphs explicitly and are not covered by
+      # ignore_missing_glyphs, so a wrong codepoint
+      # breaks the build
+      - "\U000F0238" # fire (hvac_action: heating)
+      - "\U000F0717" # snowflake (hvac_action: cooling)
+      - "\U000F0425" # power (off)
+      - "\U000F0054" # arrow-right (current → target)
   - file: 'fonts/materialdesignicons-webfont.ttf'
     id: font_mdi_battery  # Large icon for the battery
     size: 220              # warning screen
@@ -744,6 +773,65 @@ sensor:
       then:
         - lambda: 'apply_awake_seconds(x);'
 
+  # Heating page slots 1-4: room temperature from the
+  # climate entity's current_temperature attribute.
+  # Push-based on purpose (no fetch tickets): climate
+  # entities have no get-state service, HA pushes the
+  # states on connect and on every change — which also
+  # covers every battery-saver wake. A slot whose
+  # entity does not exist simply never receives a
+  # state; its row stays hidden
+  - platform: homeassistant
+    id: climate_1_current
+    entity_id: ${climate_1_entity}
+    attribute: current_temperature
+    internal: true
+
+  - platform: homeassistant
+    id: climate_2_current
+    entity_id: ${climate_2_entity}
+    attribute: current_temperature
+    internal: true
+
+  - platform: homeassistant
+    id: climate_3_current
+    entity_id: ${climate_3_entity}
+    attribute: current_temperature
+    internal: true
+
+  - platform: homeassistant
+    id: climate_4_current
+    entity_id: ${climate_4_entity}
+    attribute: current_temperature
+    internal: true
+
+  # Target temperature (attribute temperature; some
+  # thermostats drop it while off/idle — the row then
+  # shows --°)
+  - platform: homeassistant
+    id: climate_1_target
+    entity_id: ${climate_1_entity}
+    attribute: temperature
+    internal: true
+
+  - platform: homeassistant
+    id: climate_2_target
+    entity_id: ${climate_2_entity}
+    attribute: temperature
+    internal: true
+
+  - platform: homeassistant
+    id: climate_3_target
+    entity_id: ${climate_3_entity}
+    attribute: temperature
+    internal: true
+
+  - platform: homeassistant
+    id: climate_4_target
+    entity_id: ${climate_4_entity}
+    attribute: temperature
+    internal: true
+
 text_sensor:
   # Wake diagnostics: how the current session woke
   # (button mask / refresh timer / reset reason). The
@@ -766,7 +854,7 @@ text_sensor:
     entity_id: ${weather_entity}
     attribute: wind_speed_unit
     # The unit may arrive after the wind speed itself;
-    # recompute feels like so the km/h conversion is
+    # recompute feels like so the kmh conversion is
     # applied without waiting for the next poll
     on_value:
       then:
@@ -794,6 +882,56 @@ text_sensor:
   - platform: homeassistant
     id: dashboard_status
     entity_id: ${dashboard_status_entity}
+
+  # Heating page slots 1-4: hvac mode (the climate
+  # entity's state: heat, off, auto, ...);
+  # unavailable/unknown count as no data
+  - platform: homeassistant
+    id: climate_1_mode
+    entity_id: ${climate_1_entity}
+    internal: true
+
+  - platform: homeassistant
+    id: climate_2_mode
+    entity_id: ${climate_2_entity}
+    internal: true
+
+  - platform: homeassistant
+    id: climate_3_mode
+    entity_id: ${climate_3_entity}
+    internal: true
+
+  - platform: homeassistant
+    id: climate_4_mode
+    entity_id: ${climate_4_entity}
+    internal: true
+
+  # hvac_action attribute (heating, idle, off, ...);
+  # absent on some integrations — the row falls back
+  # to the mode-derived icon
+  - platform: homeassistant
+    id: climate_1_action
+    entity_id: ${climate_1_entity}
+    attribute: hvac_action
+    internal: true
+
+  - platform: homeassistant
+    id: climate_2_action
+    entity_id: ${climate_2_entity}
+    attribute: hvac_action
+    internal: true
+
+  - platform: homeassistant
+    id: climate_3_action
+    entity_id: ${climate_3_entity}
+    attribute: hvac_action
+    internal: true
+
+  - platform: homeassistant
+    id: climate_4_action
+    entity_id: ${climate_4_entity}
+    attribute: hvac_action
+    internal: true
 
 # Time source for the "last refresh" display in the header
 time:
@@ -1384,7 +1522,11 @@ display:
       // the whole dashboard; the battery warning
       // above wins over any page
       if (id(current_page) == PAGE_HEATING) {
-        draw_heating_page(it);
+        HeatingSlotConfig heating_config;
+        heating_config.entity_ids = {"${climate_1_entity}", "${climate_2_entity}", "${climate_3_entity}", "${climate_4_entity}"};
+        heating_config.names = {"${climate_1_name}", "${climate_2_name}", "${climate_3_name}", "${climate_4_name}"};
+        heating_config.enabled = {${climate_1_enabled}, ${climate_2_enabled}, ${climate_3_enabled}, ${climate_4_enabled}};
+        draw_heating_page(it, heating_config);
         return;
       }
 
@@ -1417,15 +1559,6 @@ display:
       // Header
       // --------------------------------------------------
 
-      rounded_rectangle(
-          it,
-          LEFT_X,
-          MARGIN,
-          W - (2 * MARGIN),
-          HEADER_HEIGHT,
-          CORNER_RADIUS
-      );
-
       // Status text from Home Assistant; demo mode
       // shows its canned status instead (substitution).
       // An empty status — systems OK — leaves the
@@ -1442,86 +1575,11 @@ display:
         status_text = id(dashboard_status).state;
       }
 
-      // Center the title between the refresh indicator
-      // and the battery icon rather than across the full
-      // width, so its side gaps stay balanced
-      const Size refresh_icon_size =
-          measure_text(
-              it,
-              "\U000F0450",
-              id(font_mdi_small)
-          );
-
-      const Size refresh_text_size =
-          measure_text(
-              it,
-              last_refresh_time.c_str(),
-              id(Inter_medium)
-          );
-
-      const int refresh_width =
-          refresh_icon_size.width + 2 +
-          refresh_text_size.width;
-
-      const int battery_width =
-          battery_status_width(it);
-
-      const int title_left =
-          MARGIN + HEADER_INSET +
-          refresh_width + 12;
-
-      const int title_right =
-          W - MARGIN - HEADER_INSET -
-          battery_width - 12;
-
-      const int title_max_width =
-          title_right - title_left;
-
-      if (status_text.empty()) {
-        // Systems OK: no status text — the header
-        // center shows the on-board SHT4x readings
-        // instead, centered in the same span the
-        // title would use
-        draw_header_climate(
-            it,
-            title_left,
-            title_right,
-            MARGIN,
-            HEADER_HEIGHT
-        );
-      } else {
-        const std::string title =
-            fit_text(
-                it,
-                status_text,
-                id(Inter_medium),
-                title_max_width
-            );
-
-        it.print(
-            (title_left + title_right) / 2,
-            MARGIN + HEADER_HEIGHT / 2,
-            id(Inter_medium),
-            TextAlign::CENTER,
-            title.c_str()
-        );
-      }
-
-      draw_last_refresh(
-          it,
-          MARGIN + HEADER_INSET,
-          MARGIN,
-          HEADER_HEIGHT
-      );
-
-      // Battery level in the top right corner;
-      // hidden while at 100%
-      draw_battery_status(
-          it,
-          W - MARGIN - HEADER_INSET,
-          MARGIN,
-          HEADER_HEIGHT
-      );
+      // The shared header bar (title / indoor-climate
+      // center, refresh indicator, battery) — also
+      // drawn by the heating page, so both pages
+      // render it identically
+      draw_header_bar(it, status_text);
 
 
       // --------------------------------------------------
@@ -1588,15 +1646,6 @@ display:
                      current_weather_width) /
                         2;
 
-      rounded_rectangle(
-          it,
-          weather_x,
-          CONTENT_Y,
-          weather_width,
-          CONTENT_HEIGHT,
-          CORNER_RADIUS
-      );
-
       draw_current_weather(
           it,
           current_weather_x,
@@ -1625,15 +1674,6 @@ display:
       // --------------------------------------------------
 
       if (show_calendar) {
-        rounded_rectangle(
-            it,
-            RIGHT_X,
-            CONTENT_Y,
-            COLUMN_WIDTH,
-            CONTENT_HEIGHT,
-            CORNER_RADIUS
-        );
-
         draw_calendar(
             it,
             RIGHT_X,
