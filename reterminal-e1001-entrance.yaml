@@ -1297,19 +1297,17 @@ interval:
 display:
   - platform: waveshare_epaper
     id: epaper_display
-    model: 7.50inv2alt
-
+    model: 7.50inv2p # standard: 7.50inv2, 7.50inv2p supports partial updates (add full_update_every), use 7.50inv2alt when you draw complex info
     cs_pin: GPIO10
     dc_pin: GPIO11
-
     reset_pin:
       number: GPIO12
       inverted: false
-
     busy_pin:
       number: GPIO13
       inverted: true
 
+    full_update_every: 20 # every 20th update will be full update
     update_interval: never
 
     lambda: |-
