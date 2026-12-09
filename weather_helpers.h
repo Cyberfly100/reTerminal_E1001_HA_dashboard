@@ -101,6 +101,11 @@ struct ForecastSlot {
   // field — unknown, distinct from a genuine 0 %
   // chance of rain
   float precipitation_probability;
+  // Precipitation amount in mm for the slot's hour,
+  // shown when the provider serves no probability
+  // (e.g. Open-Meteo). NAN while the forecast entry
+  // carried no such field
+  float precipitation = NAN;
   // UV index of the slot; slot 0 (the current hour)
   // doubles as the "current" UV value. NAN while the
   // forecast entry carried no uv_index
@@ -1119,8 +1124,9 @@ inline void draw_hourly_forecast(
           shown.end(),
           [](const ForecastSlot *slot) {
             return !isnan(
-                slot->precipitation_probability
-            );
+                       slot->precipitation_probability
+                   ) ||
+                   !isnan(slot->precipitation);
           }
       );
 
@@ -1199,20 +1205,31 @@ inline void draw_hourly_forecast(
 
     // Precipitation probability
     if (show_precipitation) {
-      char probability_text[8];
+      char probability_text[12];
 
-      if (isnan(slot.precipitation_probability)) {
-        snprintf(
-            probability_text,
-            sizeof(probability_text),
-            "-- %%"
-        );
-      } else {
+      if (!isnan(slot.precipitation_probability)) {
         snprintf(
             probability_text,
             sizeof(probability_text),
             "%.0f %%",
             slot.precipitation_probability
+        );
+      } else if (!isnan(slot.precipitation)) {
+        // Amount in mm: one decimal below 10 mm
+        // (0.5 mm), integer above
+        snprintf(
+            probability_text,
+            sizeof(probability_text),
+            slot.precipitation < 10.0f
+                ? "%.1f mm"
+                : "%.0f mm",
+            slot.precipitation
+        );
+      } else {
+        snprintf(
+            probability_text,
+            sizeof(probability_text),
+            "-- %%"
         );
       }
 

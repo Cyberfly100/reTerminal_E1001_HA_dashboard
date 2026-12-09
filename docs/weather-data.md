@@ -75,6 +75,12 @@ uv_index ✅, temperature, wind_gust_speed, wind_speed, precipitation, humidity`
   dashboard treats *absent* as unknown (the `-1` sentinel becomes `NAN`
   in C++, distinct from a genuine `0` % chance) — with
   `hide_missing: 'true'` the row is hidden while no slot serves it.
+- `precipitation` (mm for the slot's hour) is the fallback for providers
+  without a probability (e.g. Open-Meteo): when a slot has no
+  `precipitation_probability` but a `precipitation` amount, the umbrella
+  row shows it as `0.5 mm` (one decimal below 10 mm, integer above).
+  The probability always wins when both are present. Same `-1` → `NAN`
+  sentinel handling; the row is hidden only when neither field is served.
 - Entries are "next N hours from now" (not "today"), and `datetime` is UTC.
 - Pre-existing quirk (unrelated to UV): fetched at night, the display slots are
   all night hours (four in the split layout, eight in the wide one).

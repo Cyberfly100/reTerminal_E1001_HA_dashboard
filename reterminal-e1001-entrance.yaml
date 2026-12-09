@@ -926,6 +926,7 @@ script:
                   "condition": "{{ response['${weather_entity}']['forecast'][i]['condition'] }}",
                   "temperature": {{ response['${weather_entity}']['forecast'][i]['temperature'] | float }},
                   "precipitation_probability": {{ response['${weather_entity}']['forecast'][i]['precipitation_probability'] | default(-1) }},
+                  "precipitation": {{ response['${weather_entity}']['forecast'][i]['precipitation'] if response['${weather_entity}']['forecast'][i]['precipitation'] is number else -1 }},
                   "uv_index": {{ response['${weather_entity}']['forecast'][i]['uv_index'] | default(-1) }},
                   "humidity": {{ response['${weather_entity}']['forecast'][i]['humidity'] | default(-1) }},
                   "wind_speed": {{ response['${weather_entity}']['forecast'][i]['wind_speed'] | default(-1) }}
@@ -952,6 +953,8 @@ script:
                       item["temperature"].as<float>();
                   slot.precipitation_probability =
                       item["precipitation_probability"].as<float>();
+                  slot.precipitation =
+                      item["precipitation"].as<float>();
                   slot.uv_index =
                       item["uv_index"].as<float>();
                   slot.humidity =
@@ -971,6 +974,10 @@ script:
                       0.0f) {
                     slot.precipitation_probability =
                         NAN;
+                  }
+
+                  if (slot.precipitation < 0.0f) {
+                    slot.precipitation = NAN;
                   }
 
                   if (slot.uv_index < 0.0f) {
