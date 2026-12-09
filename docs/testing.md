@@ -54,6 +54,7 @@ the demo values read as °C or °F.
 | 19 | Keep-awake helper, while awake | create `input_boolean.e1001_keep_awake` (or your `keep_awake_entity`), set it on while on battery | Device does not sleep at the deadline; turning it off lets the next deadline apply |
 | 20 | Keep-awake helper, while asleep | set the helper while the device is asleep | Takes effect at the next wake (deep sleep is unreachable); that wake stays awake until it is turned off |
 | 21 | HA unreachable on battery | battery saver on, router/HA down, watch the log | Device sleeps after ~2 minutes with a "no clock sync" warning instead of staying awake forever; boot hatch overrides for debugging |
+| 22 | Indoor climate in the header | clear the `dashboard_status_entity` helper (or point it at a nonexistent entity), refresh | The header center shows the on-board SHT4x temperature and humidity (thermometer + water-percent icons, the temperature in the dashboard's unit) instead of a status text; setting any status text brings the text back. Before the first SHT4x read of a boot the center stays empty — no placeholders |
 
 Scenarios 2/3/5/6/6b/7 are pure device-side (flash + watch);
 scenario 4 needs HA; scenario 1/8/9/10/11 are best eyeballed against

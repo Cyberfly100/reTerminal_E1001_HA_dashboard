@@ -1292,3 +1292,160 @@ inline void draw_last_refresh(
       false
   );
 }
+
+
+// ==================================================
+// Indoor climate (header bar)
+// ==================================================
+
+// The header center while no status text is set (the
+// systems-OK case): the on-board SHT4x temperature and
+// humidity, drawn like the header's other icon+text
+// groups and centered in the same span the title would
+// use. Drawn only once at least one reading has
+// arrived — until then the center stays empty, no
+// placeholders
+inline void draw_header_climate(
+    display::Display &it,
+    int left_x,
+    int right_x,
+    int bar_y,
+    int bar_height
+) {
+  const float temperature =
+      id(indoor_temperature).state;
+
+  const float humidity =
+      id(indoor_humidity).state;
+
+  if (isnan(temperature) && isnan(humidity)) {
+    return;
+  }
+
+  // The SHT4x reports °C; the display follows the
+  // weather entity's unit like every other
+  // temperature on the dashboard
+  char temperature_text[10];
+
+  if (isnan(temperature)) {
+    snprintf(
+        temperature_text,
+        sizeof(temperature_text),
+        "--%s",
+        temperature_unit_suffix()
+    );
+  } else {
+    snprintf(
+        temperature_text,
+        sizeof(temperature_text),
+        "%.0f%s",
+        display_temperature(
+            temp_c_to_entity(temperature)
+        ),
+        temperature_unit_suffix()
+    );
+  }
+
+  char humidity_text[8];
+
+  if (isnan(humidity)) {
+    snprintf(
+        humidity_text,
+        sizeof(humidity_text),
+        "-- %%"
+    );
+  } else {
+    snprintf(
+        humidity_text,
+        sizeof(humidity_text),
+        "%.0f %%",
+        humidity
+    );
+  }
+
+  const Size temperature_icon_size =
+      measure_text(
+          it,
+          "\U000F0504", // thermometer
+          &id(font_mdi_small)
+      );
+
+  const Size temperature_text_size =
+      measure_text(
+          it,
+          temperature_text,
+          &id(Inter_medium)
+      );
+
+  const Size humidity_icon_size =
+      measure_text(
+          it,
+          "\U000F058E", // water-percent
+          &id(font_mdi_small)
+      );
+
+  const Size humidity_text_size =
+      measure_text(
+          it,
+          humidity_text,
+          &id(Inter_medium)
+      );
+
+  constexpr int PAIR_GAP = 2;   // icon ↔ text, as elsewhere
+  constexpr int GROUP_GAP = 18; // between the two pairs
+
+  const int temperature_pair_width =
+      temperature_icon_size.width + PAIR_GAP +
+      temperature_text_size.width;
+
+  const int humidity_pair_width =
+      humidity_icon_size.width + PAIR_GAP +
+      humidity_text_size.width;
+
+  const int total_width =
+      temperature_pair_width + GROUP_GAP +
+      humidity_pair_width;
+
+  const int row_height =
+      std::max(
+          std::max(
+              temperature_icon_size.height,
+              temperature_text_size.height
+          ),
+          std::max(
+              humidity_icon_size.height,
+              humidity_text_size.height
+          )
+      );
+
+  const int y =
+      bar_y + (bar_height - row_height) / 2;
+
+  const int start_x =
+      left_x +
+      (right_x - left_x - total_width) / 2;
+
+  draw_icon_text_pair(
+      it,
+      start_x,
+      y,
+      "\U000F0504", // thermometer
+      &id(font_mdi_small),
+      temperature_text,
+      &id(Inter_medium),
+      PAIR_GAP,
+      false
+  );
+
+  draw_icon_text_pair(
+      it,
+      start_x + temperature_pair_width + GROUP_GAP,
+      y,
+      "\U000F058E", // water-percent
+      &id(font_mdi_small),
+      humidity_text,
+      &id(Inter_medium),
+      PAIR_GAP,
+      false
+  );
+}

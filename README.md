@@ -1,6 +1,6 @@
 # reTerminal E1001 E-Ink Weather & Calendar Dashboard
 
-An ESPHome firmware for the [Seeed reTerminal E1001](https://wiki.seeedstudio.com/reterminal_e1001/) that turns its 7.5" e-paper display into a wall dashboard for the entrance hall. All data comes from Home Assistant over the native API: weather from a `weather.*` entity, events from two calendars, and a status text from an input helper.
+An ESPHome firmware for the [Seeed reTerminal E1001](https://wiki.seeedstudio.com/reterminal_e1001/) that turns its 7.5" e-paper display into a wall dashboard for the entrance hall. All data comes from Home Assistant over the native API: weather from a `weather.*` entity, events from two calendars, and a status text from an input helper. The device's own SHT4x sensor adds the room's temperature and humidity to the header.
 
 ![Display layout](https://img.shields.io/badge/display-800x480-eink) 7.5" e-ink, 1-bit, grayscale simulated via dithering.
 
@@ -24,7 +24,7 @@ No Home Assistant wiring yet? Set `demo_mode: 'true'` and the dashboard fills fr
 
 ```
 ┌──────────────────────────────────────────────────────────────┐
-│ ⟳ Tue, Oct 12, 14:32     all systems nominal        🔋 76%   │  header
+│ ⟳ Tue, Oct 12, 14:32     🌡 21°C  💧 45 %           🔋 76%   │  header
 ├──────────────────────────────┬───────────────────────────────┤
 │                              │                               │
 │        21°     (condition)   │  Monday, Oct 24      Week 43  │
@@ -38,7 +38,7 @@ No Home Assistant wiring yet? Set `demo_mode: 'true'` and the dashboard fills fr
 └──────────────────────────────┴───────────────────────────────┘
 ```
 
-- **Header:** status text (from `input_text.dashboard_status`, centered), last refresh time (left), battery level (right, hidden at 100 %).
+- **Header:** last refresh time (left), battery level (right, hidden at 100 %), and centered between them the status text from `input_text.dashboard_status` — or, while no status is set (systems OK), the on-board SHT4x temperature and humidity.
 - **Left panel, current weather:** big temperature (Montserrat Black 100 px) with the day's low/high, **feels like** (hand icon) and **UV index** (sunglasses icon) in one row underneath, then humidity and wind speed under the large condition icon (MDI, 110 px).
 - **Left panel, hourly forecast:** four 3-hour slots at +0/+3/+6/+9 hours: time, condition icon, temperature, precipitation probability. Rows whose field the weather provider does not serve are hidden automatically (toggle via the `hide_missing` substitution). Without calendar content the strip doubles to eight 2-hour slots (+0…+14 h, roughly a 16 h awake window).
 - **Right panel, calendar:** next 14 days from up to four calendars (substitutions at the top of the YAML; defaults use two), merged and deduplicated, grouped under day headers with ISO week numbers. All-day events supported, and multi-day events span: one row under every covered day, the start time on the first, the end time on the last, a continuation dash between — an event already running when the window opened appears under today. Without any calendar content (every calendar disabled, or a refresh cycle in which every enabled calendar answered with zero events — a genuinely quiet week) the weather panel widens to the full content width, the current-weather group centered within, and the hourly strip showing its full eight 2-hour slots. A failed or timed-out calendar fetch keeps the split layout instead of surprise-flipping it.
@@ -50,7 +50,7 @@ No Home Assistant wiring yet? Set `demo_mode: 'true'` and the dashboard fills fr
 |---|---|
 | `reterminal-e1001-entrance.yaml` | The firmware: hardware pins, fonts, sensors, the `refresh_dashboard` script, display lambda |
 | `display_helpers.h` | Generic drawing: text measurement, rounded/dithered rectangles, icon+text pairs, `fit_text` |
-| `weather_helpers.h` | Weather data structs, feels-like calculation, condition→icon mapping, current weather & hourly forecast drawing |
+| `weather_helpers.h` | Weather data structs, feels-like calculation, condition→icon mapping, current weather & hourly forecast drawing, header indoor-climate readout |
 | `calendar_helpers.h` | Event parsing, sorting/dedup, date helpers, fetch-window formatting, calendar drawing |
 | `battery_helpers.h` | Battery level from voltage (calibration table), header & warning screen drawing, external-power detection from the SY6974B charger |
 | `sleep_helpers.h` | Battery saver: EXT1 button wake, deep sleep entry, awake-window accounting, HA button replay |
@@ -69,7 +69,7 @@ The helper headers are wired in via `esphome: includes:` and hold all layout/ren
 - **Buzzer:** GPIO45 via LEDC PWM, exposed as a `light` entity (brightness = volume) in Home Assistant.
 - **Battery:** voltage on GPIO1 ADC through a divider (×2, enabled via GPIO21 bridge), 60 s polling; percentage from a Seeed calibration table, clamped 0–100 %. Impossible readings (< 2.5 V) are dropped.
 - **USB/serial:** the USB-C goes through a CH340 USB-to-UART bridge on UART0 (GPIO43/44), not the ESP32-S3's native `USB_SERIAL_JTAG`, whose pins (GPIO19/20) carry the sensor I2C bus. `hardware_uart: UART0` is set accordingly, but note: on current ESP-IDF builds the app's log output does not reach the bridge (ROM/bootloader output does). The reliable log channel is the network (`esphome logs <ip>`), and the "E1001 Wake Info" text sensor exposes the boot-time wake cause to Home Assistant for post-hoc diagnosis.
-- **Charger:** Silergy SY6974B on I2C1 (SDA GPIO39, SCL GPIO40, address 0x6B); its input-source bit (REG0A `BUS_GD`) drives the "External Power" binary sensor and the battery saver. Empirically, on at least one production batch the charger never ACKs on either I2C bus, even with USB attached (the board's schematic carries a design-change note, suggesting batches differ) and on the ESP32-S3 a silent address may surface as a generic bus error rather than a clean NACK, so the firmware does not distinguish: silence on both buses leaves the pack voltage to decide (≥ 4.15 V reads as powered, below that as on battery). Undetermined (the brief window before the first read, ~5 s after boot) counts as *powered*; the fail-safe direction. (The board also exposes a PCF8563 RTC and an SHT4x sensor on I2C0, unused so far.)
+- **Charger:** Silergy SY6974B on I2C1 (SDA GPIO39, SCL GPIO40, address 0x6B); its input-source bit (REG0A `BUS_GD`) drives the "External Power" binary sensor and the battery saver. Empirically, on at least one production batch the charger never ACKs on either I2C bus, even with USB attached (the board's schematic carries a design-change note, suggesting batches differ) and on the ESP32-S3 a silent address may surface as a generic bus error rather than a clean NACK, so the firmware does not distinguish: silence on both buses leaves the pack voltage to decide (≥ 4.15 V reads as powered, below that as on battery). Undetermined (the brief window before the first read, ~5 s after boot) counts as *powered*; the fail-safe direction. (The board also exposes a PCF8563 RTC on I2C0, unused so far; the SHT4x on the same bus is live: it feeds the header's indoor climate readout and the `Indoor Temperature` / `Indoor Humidity` sensors.)
 
 ## Battery saver
 
@@ -137,7 +137,7 @@ Point the substitutions at the top of the YAML at your instance; the defaults sh
 |---|---|
 | `weather_entity` | Current weather + forecasts (needs `temperature`, `humidity`, `wind_speed` attributes and `weather.get_forecasts` support; fields like UV degrade gracefully. See [docs/weather-data.md](docs/weather-data.md)) |
 | `calendar_1_entity` … `calendar_4_entity` (+ `calendar_N_enabled`) | Calendar panel, via `calendar.get_events`; any of them can be disabled with `'false'`. With all four off (or a refresh cycle in which every enabled calendar answered with no events), the weather panel widens to the full content width |
-| `dashboard_status_entity` | Header status text (falls back to "all systems nominal") |
+| `dashboard_status_entity` | Header status text; while it is unset (systems OK) the header center shows the on-board SHT4x temperature/humidity instead |
 | `hide_missing` | `'true'` (default): hide rows whose field the provider does not serve instead of drawing placeholders. The low/high row is the exception: it anchors the row grid and always renders, a missing side showing `--°` |
 | `temperature_unit` | Unit label of the exposed Feels Like sensor (`'°C'`/`'°F'`); everything else adapts automatically from the entity's `temperature_unit` attribute |
 | `demo_mode` (+ `demo_status`, `demo_missing`) | `'true'`: canned data instead of any fetch. Try the layout with no HA at all; `demo_status` is the canned header text; `demo_missing` (e.g. `'uv,humidity,wind,low,high,uvmax,precipitation,calendars'`) blanks those fields to test the dynamic layout |

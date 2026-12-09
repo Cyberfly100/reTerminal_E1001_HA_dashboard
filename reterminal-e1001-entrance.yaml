@@ -34,8 +34,9 @@ substitutions:
   demo_mode: 'false'
 
   # Demo mode only: the header status text (instead of
-  # the Home Assistant entity / the "all systems
-  # nominal" fallback), and a comma-separated list of
+  # the Home Assistant entity / the indoor-climate
+  # readout that fills the header while no status is
+  # set), and a comma-separated list of
   # demo fields to blank — the dynamic layout (hidden
   # rows with hide_missing, placeholders otherwise) can
   # then be tested without any HA wiring. Field names:
@@ -74,8 +75,9 @@ substitutions:
   sleep_seconds_entity: input_number.e1001_sleep_seconds
   awake_seconds_entity: input_number.e1001_awake_seconds
 
-  # Optional header status text; until it answers the
-  # header shows its fallback text
+  # Optional header status text; while it is unset
+  # (systems OK) the header center shows the on-board
+  # SHT4x temperature/humidity instead
   dashboard_status_entity: input_text.dashboard_status
 
   # Temperature unit of the weather entity ('°C' or
@@ -497,6 +499,7 @@ font:
       - "\U000F0079" # battery (100% level, shown at 99%)
       - "\U000F0A4F" # hand (feels like)
       - "\U000F04E0" # sunglasses (UV index)
+      - "\U000F0504" # thermometer (header indoor climate)
   - file: 'fonts/materialdesignicons-webfont.ttf'
     id: font_mdi_battery  # Large icon for the battery
     size: 220              # warning screen
@@ -676,6 +679,27 @@ sensor:
           min_value: 0
           max_value: 100
 
+  # On-board SHT4x temperature/humidity sensor (sensor
+  # I2C bus, per the schematic; the PCF8563 RTC shares
+  # it but stays unused). Exposed to Home Assistant as
+  # room climate, and drawn in the header center
+  # whenever no status text is set (the systems-OK
+  # case) — see draw_header_climate in
+  # weather_helpers.h. The refresh script forces a
+  # read per cycle, because on battery each wake is
+  # shorter than this 60 s interval
+  - platform: sht4x
+    id: sht4x_indoor
+    i2c_id: sensor_i2c
+    address: 0x44
+    update_interval: 60s
+    temperature:
+      id: indoor_temperature
+      name: "Indoor Temperature"
+    humidity:
+      id: indoor_humidity
+      name: "Indoor Humidity"
+
   # HA-owned runtime settings for the battery timings —
   # the sleep cycle and the timer-wake window (see the
   # sleep_seconds_entity / awake_seconds_entity
@@ -748,8 +772,9 @@ text_sensor:
         - component.update: met_feels_like
 
   # Status text for the header bar, controlled from
-  # Home Assistant; falls back to the default below
-  # until a state arrives
+  # Home Assistant; while it is unset (systems OK) the
+  # header center shows the on-board climate readings
+  # instead
   - platform: homeassistant
     id: dashboard_status
     entity_id: ${dashboard_status_entity}
@@ -805,6 +830,17 @@ script:
       # changes nothing (no publish, previous state
       # stands)
       - component.update: battery_voltage
+
+      # A fresh indoor-climate reading for the frame
+      # about to be drawn, for the same reason: on
+      # battery each wake is shorter than the SHT4x's
+      # 60 s interval, so its only natural execution
+      # would miss the frame. The read completes in
+      # ~15 ms, well before the redraw that waits for
+      # the fetch tickets (demo mode draws its canned
+      # status anyway, so the header never shows these
+      # values there)
+      - component.update: sht4x_indoor
 
       # Demo mode: canned data instead of the Home
       # Assistant fetches, so the layout can be tried
@@ -1366,9 +1402,11 @@ display:
           CORNER_RADIUS
       );
 
-      // Status text from Home Assistant, or the
-      // default if no state has arrived yet; demo mode
-      // shows its canned status instead (substitution)
+      // Status text from Home Assistant; demo mode
+      // shows its canned status instead (substitution).
+      // An empty status — systems OK — leaves the
+      // header center to the on-board climate readings
+      // (draw_header_climate in weather_helpers.h)
       std::string status_text = "";
 
       if (${demo_mode}) {
@@ -1415,21 +1453,35 @@ display:
       const int title_max_width =
           title_right - title_left;
 
-      const std::string title =
-          fit_text(
-              it,
-              status_text,
-              id(Inter_medium),
-              title_max_width
-          );
+      if (status_text.empty()) {
+        // Systems OK: no status text — the header
+        // center shows the on-board SHT4x readings
+        // instead, centered in the same span the
+        // title would use
+        draw_header_climate(
+            it,
+            title_left,
+            title_right,
+            MARGIN,
+            HEADER_HEIGHT
+        );
+      } else {
+        const std::string title =
+            fit_text(
+                it,
+                status_text,
+                id(Inter_medium),
+                title_max_width
+            );
 
-      it.print(
-          (title_left + title_right) / 2,
-          MARGIN + HEADER_HEIGHT / 2,
-          id(Inter_medium),
-          TextAlign::CENTER,
-          title.c_str()
-      );
+        it.print(
+            (title_left + title_right) / 2,
+            MARGIN + HEADER_HEIGHT / 2,
+            id(Inter_medium),
+            TextAlign::CENTER,
+            title.c_str()
+        );
+      }
 
       draw_last_refresh(
           it,
