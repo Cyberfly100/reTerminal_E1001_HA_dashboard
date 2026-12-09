@@ -18,20 +18,20 @@
 
 inline const std::vector<const char *> &weather_condition_icons() {
   static const std::vector<const char *> icons = {
-    "\U000F0594", // clear-night
-    "\U000F0590", // cloudy
-    "\U000F0591", // fog
-    "\U000F0592", // hail
-    "\U000F0593", // lightning
-    "\U000F067E", // lightning-rainy
-    "\U000F0595", // partlycloudy
-    "\U000F0596", // pouring
-    "\U000F0597", // rainy
-    "\U000F0598", // snowy
-    "\U000F067F", // snowy-rainy
-    "\U000F0599", // sunny
-    "\U000F059D", // windy
-    "\U000F059E"  // windy-variant
+    "\U0000ECE7", // moon-stars (clear-night)
+    "\U0000EA76", // cloud (cloudy)
+    "\U0000ECD9", // cloud-fog (fog)
+    "\U0000EE92", // grain (hail)
+    "\U0000F84B", // cloud-bolt (lightning)
+    "\U0000EA74", // cloud-storm (lightning-rainy)
+    "\U0000EFAA", // haze (partlycloudy)
+    "\U0000FC12", // droplets (pouring)
+    "\U0000EA72", // cloud-rain (rainy)
+    "\U0000EC0B", // snowflake (snowy)
+    "\U0000EA73", // cloud-snow (snowy-rainy)
+    "\U0000EB30", // sun (sunny)
+    "\U0000EC34", // wind (windy)
+    "\U0000F06D"  // windsock (windy-variant)
   };
 
   return icons;
@@ -55,7 +55,7 @@ inline Size get_weather_icon_size(
 
 
 // ==================================================
-// Weather condition → MDI icon
+// Weather condition → Tabler icon
 // ==================================================
 
 struct WeatherIconEntry {
@@ -67,20 +67,20 @@ inline const char *weather_icon_for_condition(
     const std::string &condition
 ) {
   static const WeatherIconEntry entries[] = {
-    {"clear-night",     "\U000F0594"},
-    {"cloudy",          "\U000F0590"},
-    {"fog",             "\U000F0591"},
-    {"hail",            "\U000F0592"},
-    {"lightning",       "\U000F0593"},
-    {"lightning-rainy", "\U000F067E"},
-    {"partlycloudy",    "\U000F0595"},
-    {"pouring",         "\U000F0596"},
-    {"rainy",           "\U000F0597"},
-    {"snowy",           "\U000F0598"},
-    {"snowy-rainy",     "\U000F067F"},
-    {"sunny",           "\U000F0599"},
-    {"windy",           "\U000F059D"},
-    {"windy-variant",   "\U000F059E"}
+    {"clear-night",     "\U0000ECE7"}, // moon-stars
+    {"cloudy",          "\U0000EA76"}, // cloud
+    {"fog",             "\U0000ECD9"}, // cloud-fog
+    {"hail",            "\U0000EE92"}, // grain
+    {"lightning",       "\U0000F84B"}, // cloud-bolt
+    {"lightning-rainy", "\U0000EA74"}, // cloud-storm
+    {"partlycloudy",    "\U0000EFAA"}, // haze
+    {"pouring",         "\U0000FC12"}, // droplets
+    {"rainy",           "\U0000EA72"}, // cloud-rain
+    {"snowy",           "\U0000EC0B"}, // snowflake
+    {"snowy-rainy",     "\U0000EA73"}, // cloud-snow
+    {"sunny",           "\U0000EB30"}, // sun
+    {"windy",           "\U0000EC34"}, // wind
+    {"windy-variant",   "\U0000F06D"}  // windsock
   };
 
   for (const WeatherIconEntry &entry : entries) {
@@ -90,7 +90,7 @@ inline const char *weather_icon_for_condition(
   }
 
   // Fallback
-  return "\U000F0590";
+  return "\U0000EA76";
 }
 
 
@@ -519,12 +519,12 @@ inline int draw_current_weather(
   const Size row_icon_size =
       get_largest_icon_size(
           it,
-          &id(font_mdi_small),
+          &id(font_tabler_small),
           {
-              "\U000F058E", // water-percent
-              "\U000F059D", // weather-windy
-              "\U000F0A4F", // hand (feels like)
-              "\U000F04E0"  // sunglasses (UV)
+              "\U0000EA97", // droplet (humidity)
+              "\U0000EC34", // wind (wind speed)
+              "\U0000EC2E", // hand-stop (feels like)
+              "\U0000F239"  // sunglasses (UV)
           }
       );
 
@@ -664,8 +664,8 @@ inline int draw_current_weather(
         it,
         icon_left_x,
         humidity_y,
-        "\U000F058E", // water-percent
-        &id(font_mdi_small),
+        "\U0000EA97", // droplet (humidity)
+        &id(font_tabler_small),
         humidity_text,
         &id(Inter_medium),
         2,
@@ -706,8 +706,8 @@ inline int draw_current_weather(
         it,
         icon_left_x,
         wind_y,
-        "\U000F059D", // weather-windy
-        &id(font_mdi_small),
+        "\U0000EC34", // wind (wind speed)
+        &id(font_tabler_small),
         wind_text,
         &id(Inter_medium),
         2,
@@ -771,10 +771,10 @@ inline int draw_current_weather(
   const Size arrow_size =
       get_largest_icon_size(
           it,
-          &id(font_mdi_small),
+          &id(font_tabler_small),
           {
-              "\U000F0045", // arrow-down
-              "\U000F005D"  // arrow-up
+              "\U0000EA16", // arrow-down
+              "\U0000EA25"  // arrow-up
           }
       );
 
@@ -826,8 +826,8 @@ inline int draw_current_weather(
       it,
       lowhigh_x,
       lowhigh_y,
-      "\U000F0045", // arrow-down (low)
-      &id(font_mdi_small),
+      "\U0000EA16", // arrow-down (low)
+      &id(font_tabler_small),
       low_text,
       &id(Inter_medium),
       2,
@@ -838,8 +838,8 @@ inline int draw_current_weather(
       it,
       lowhigh_x + pair_width_low + LOWHIGH_GAP,
       lowhigh_y,
-      "\U000F005D", // arrow-up (high)
-      &id(font_mdi_small),
+      "\U0000EA25", // arrow-up (high)
+      &id(font_tabler_small),
       high_text,
       &id(Inter_medium),
       2,
@@ -917,15 +917,15 @@ inline int draw_current_weather(
   const Size feels_icon_size =
       measure_text(
           it,
-          "\U000F0A4F", // hand
-          &id(font_mdi_small)
+          "\U0000EC2E", // hand-stop (feels like)
+          &id(font_tabler_small)
       );
 
   const Size uv_icon_size =
       measure_text(
           it,
-          "\U000F04E0", // sunglasses (UV)
-          &id(font_mdi_small)
+          "\U0000F239", // sunglasses (UV)
+          &id(font_tabler_small)
       );
 
   const Size feels_text_size =
@@ -971,8 +971,8 @@ inline int draw_current_weather(
       it,
       details_x,
       details_y,
-      "\U000F0A4F", // hand
-      &id(font_mdi_small),
+      "\U0000EC2E", // hand-stop (feels like)
+      &id(font_tabler_small),
       feels_text,
       &id(Inter_medium),
       2,
@@ -995,10 +995,10 @@ inline int draw_current_weather(
     it.printf(
         uv_icon_x,
         details_y + uv_icon_offset_y,
-        &id(font_mdi_small),
+        &id(font_tabler_small),
         display::TextAlign::TOP_LEFT,
         "%s",
-        "\U000F04E0" // sunglasses (UV)
+        "\U0000F239" // sunglasses (UV)
     );
 
     it.print(
@@ -1082,7 +1082,7 @@ inline void draw_hourly_forecast(
   const Size icon_size =
       get_weather_icon_size(
           it,
-          &id(font_mdi_medium)
+          &id(font_tabler_medium)
       );
 
   const Size temperature_size =
@@ -1098,8 +1098,8 @@ inline void draw_hourly_forecast(
   const Size precipitation_icon_size =
       measure_text(
           it,
-          "\U000F054A", // umbrella
-          &id(font_mdi_small)
+          "\U0000EBF1", // umbrella
+          &id(font_tabler_small)
       );
 
   const Size precipitation_text_size =
@@ -1174,7 +1174,7 @@ inline void draw_hourly_forecast(
     it.printf(
         center_x,
         icon_y,
-        &id(font_mdi_medium),
+        &id(font_tabler_medium),
         display::TextAlign::TOP_CENTER,
         "%s",
         weather_icon_for_condition(slot.condition)
@@ -1242,8 +1242,8 @@ inline void draw_hourly_forecast(
           it,
           center_x,
           precipitation_y,
-          "\U000F054A", // umbrella
-          &id(font_mdi_small),
+          "\U0000EBF1", // umbrella
+          &id(font_tabler_small),
           probability_text,
           &id(Inter_medium)
       );
@@ -1265,8 +1265,8 @@ inline void draw_last_refresh(
   const Size icon_size =
       measure_text(
           it,
-          "\U000F0450",
-          &id(font_mdi_small)
+          "\U0000EB13",
+          &id(font_tabler_small)
       );
 
   const Size text_size =
@@ -1289,8 +1289,8 @@ inline void draw_last_refresh(
       it,
       x,
       y,
-      "\U000F0450", // refresh
-      &id(font_mdi_small),
+      "\U0000EB13", // refresh
+      &id(font_tabler_small),
       last_refresh_time.c_str(),
       &id(Inter_medium),
       2,
@@ -1371,8 +1371,8 @@ inline void draw_header_climate(
   const Size temperature_icon_size =
       measure_text(
           it,
-          "\U000F0504", // thermometer
-          &id(font_mdi_small)
+          "\U0000EF67", // thermometer
+          &id(font_tabler_small)
       );
 
   const Size temperature_text_size =
@@ -1385,8 +1385,8 @@ inline void draw_header_climate(
   const Size humidity_icon_size =
       measure_text(
           it,
-          "\U000F058E", // water-percent
-          &id(font_mdi_small)
+          "\U0000EA97", // droplet (humidity)
+          &id(font_tabler_small)
       );
 
   const Size humidity_text_size =
@@ -1434,8 +1434,8 @@ inline void draw_header_climate(
       it,
       start_x,
       y,
-      "\U000F0504", // thermometer
-      &id(font_mdi_small),
+      "\U0000EF67", // thermometer
+      &id(font_tabler_small),
       temperature_text,
       &id(Inter_medium),
       PAIR_GAP,
@@ -1446,8 +1446,8 @@ inline void draw_header_climate(
       it,
       start_x + temperature_pair_width + GROUP_GAP,
       y,
-      "\U000F058E", // water-percent
-      &id(font_mdi_small),
+      "\U0000EA97", // droplet (humidity)
+      &id(font_tabler_small),
       humidity_text,
       &id(Inter_medium),
       PAIR_GAP,
@@ -1486,8 +1486,8 @@ inline void draw_header_bar(
   const Size refresh_icon_size =
       measure_text(
           it,
-          "\U000F0450",
-          &id(font_mdi_small)
+          "\U0000EB13",
+          &id(font_tabler_small)
       );
 
   const Size refresh_text_size =

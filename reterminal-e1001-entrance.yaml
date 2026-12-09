@@ -490,66 +490,69 @@ font:
   - file: "fonts/Montserrat-Black.ttf"
     id: Montserrat_large
     size: 100
-  - file: 'fonts/materialdesignicons-webfont.ttf'  # Path to the font file
+  # Icon font: Tabler Icons webfont (outline style),
+  # pinned to @tabler/icons-webfont 3.56.0
+  # (dist/fonts/tabler-icons.ttf). Codepoints are the
+  # Private Use Area values from the package's
+  # tabler-icons.css, each verified against the bundled
+  # TTF's cmap — the fonts list glyphs explicitly and
+  # are not covered by ignore_missing_glyphs, so a wrong
+  # codepoint breaks the build
+  - file: 'fonts/tabler-icons.ttf'
     id: weather_icon_large
     size: 110
-    glyphs: &mdi-weather-glyphs
-      - "\U000F0594" # clear-night
-      - "\U000F0590" # cloudy
-      - "\U000F0591" # fog
-      - "\U000F0592" # hail
-      - "\U000F0593" # lightning
-      - "\U000F067E" # lightning-rainy
-      - "\U000F0595" # partlycloudy
-      - "\U000F0596" # pouring
-      - "\U000F0597" # rainy
-      - "\U000F0598" # snowy
-      - "\U000F067F" # snowy-rainy
-      - "\U000F0599" # sunny
-      - "\U000F059D" # windy
-      - "\U000F059E" # windy-variant
-  - file: 'fonts/materialdesignicons-webfont.ttf'
-    id: font_mdi_medium   # Medium icon size
+    glyphs: &tabler-weather-glyphs
+      - "\U0000ECE7" # moon-stars (clear-night)
+      - "\U0000EA76" # cloud (cloudy, fallback)
+      - "\U0000ECD9" # cloud-fog (fog)
+      - "\U0000EE92" # grain (hail; no cloud-hail in Tabler)
+      - "\U0000F84B" # cloud-bolt (lightning)
+      - "\U0000EA74" # cloud-storm (lightning-rainy)
+      - "\U0000EFAA" # haze (partlycloudy; no sun-cloud in Tabler)
+      - "\U0000FC12" # droplets (pouring)
+      - "\U0000EA72" # cloud-rain (rainy)
+      - "\U0000EC0B" # snowflake (snowy)
+      - "\U0000EA73" # cloud-snow (snowy-rainy)
+      - "\U0000EB30" # sun (sunny)
+      - "\U0000EC34" # wind (windy)
+      - "\U0000F06D" # windsock (windy-variant)
+  - file: 'fonts/tabler-icons.ttf'
+    id: font_tabler_medium   # Medium icon size
     size: 40
-    glyphs: *mdi-weather-glyphs
-  - file: 'fonts/materialdesignicons-webfont.ttf'
-    id: font_mdi_small    # Small icon size, optically
-    size: 26              # matched to Inter_medium text
+    glyphs: *tabler-weather-glyphs
+  - file: 'fonts/tabler-icons.ttf'
+    id: font_tabler_small    # Small icon size, optically
+    size: 26                 # matched to Inter_medium text
     glyphs:
-      - "\U000F058E" # water-percent (humidity)
-      - "\U000F059D" # weather-windy (wind speed)
-      - "\U000F054A" # umbrella (precipitation probability)
-      - "\U000F0450" # refresh (last refresh time)
-      - "\U000F0045" # arrow-down (daily low)
-      - "\U000F005D" # arrow-up (daily high)
-      - "\U000F007A" # battery-10 (header battery level)
-      - "\U000F007B" # battery-20
-      - "\U000F007C" # battery-30
-      - "\U000F007D" # battery-40
-      - "\U000F007E" # battery-50
-      - "\U000F007F" # battery-60
-      - "\U000F0080" # battery-70
-      - "\U000F0081" # battery-80
-      - "\U000F0082" # battery-90
-      - "\U000F0079" # battery (100% level, shown at 99%)
-      - "\U000F0A4F" # hand (feels like)
-      - "\U000F04E0" # sunglasses (UV index)
-      - "\U000F0504" # thermometer (header indoor climate)
-      # Heating page: fire/snowflake/power state icons,
-      # arrow-right current→target. Codepoints verified
-      # against the bundled font's cmap — the MDI fonts
-      # list glyphs explicitly and are not covered by
-      # ignore_missing_glyphs, so a wrong codepoint
-      # breaks the build
-      - "\U000F0238" # fire (hvac_action: heating)
-      - "\U000F0717" # snowflake (hvac_action: cooling)
-      - "\U000F0425" # power (off)
-      - "\U000F0054" # arrow-right (current → target)
-  - file: 'fonts/materialdesignicons-webfont.ttf'
-    id: font_mdi_battery  # Large icon for the battery
-    size: 220              # warning screen
+      - "\U0000EA97" # droplet (humidity)
+      - "\U0000EC34" # wind (wind speed)
+      - "\U0000EBF1" # umbrella (precipitation probability)
+      - "\U0000EB13" # refresh (last refresh time)
+      - "\U0000EA16" # arrow-down (daily low)
+      - "\U0000EA25" # arrow-up (daily high)
+      # Battery ladder, re-bucketed from MDI's ten
+      # battery-10..90 steps to Tabler's four:
+      # <=30 % battery-1, <=55 % battery-2,
+      # <=80 % battery-3, <100 % battery-4
+      - "\U0000EA2F" # battery-1 (header battery level)
+      - "\U0000EA30" # battery-2
+      - "\U0000EA31" # battery-3
+      - "\U0000EA32" # battery-4
+      - "\U0000EA34" # battery (100% level, shown at 99%)
+      - "\U0000EC2E" # hand-stop (feels like)
+      - "\U0000F239" # sunglasses (UV index)
+      - "\U0000EF67" # thermometer (header indoor climate)
+      # Heating page: flame/snowflake/power state icons,
+      # arrow-right current→target
+      - "\U0000EC2C" # flame (hvac_action: heating)
+      - "\U0000EC0B" # snowflake (hvac_action: cooling)
+      - "\U0000EB0D" # power (off)
+      - "\U0000EA1F" # arrow-right (current → target)
+  - file: 'fonts/tabler-icons.ttf'
+    id: font_tabler_battery  # Large icon for the battery
+    size: 220                # warning screen
     glyphs:
-      - "\U000F008E" # battery-outline (empty)
+      - "\U0000EA34" # battery (low-battery warning)
 
 # define SPI interface
 spi:

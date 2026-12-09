@@ -177,9 +177,9 @@ inline void draw_battery_warning(display::Display &it) {
   it.print(
       w / 2,
       20,
-      &id(font_mdi_battery),
+      &id(font_tabler_battery),
       display::TextAlign::TOP_CENTER,
-      "\U000F008E"
+      "\U0000EA34"
   );
 
   it.print(
@@ -217,29 +217,23 @@ inline void draw_battery_warning(display::Display &it) {
   );
 }
 
-// Battery icon matched to the current level
+// Battery icon matched to the current level. Tabler
+// only ships four fill steps (battery-1..battery-4)
+// plus battery, so MDI's ten-step ladder is
+// re-bucketed: <=30 % battery-1, <=55 % battery-2,
+// <=80 % battery-3, <100 % battery-4, 100 % battery
 inline const char *battery_glyph(float level) {
-  if (level <= 10.0f) {
-    return "\U000F007A";        // battery-10
-  } else if (level <= 20.0f) {
-    return "\U000F007B";        // battery-20
-  } else if (level <= 30.0f) {
-    return "\U000F007C";        // battery-30
-  } else if (level <= 40.0f) {
-    return "\U000F007D";        // battery-40
-  } else if (level <= 50.0f) {
-    return "\U000F007E";        // battery-50
-  } else if (level <= 60.0f) {
-    return "\U000F007F";        // battery-60
-  } else if (level <= 70.0f) {
-    return "\U000F0080";        // battery-70
+  if (level <= 30.0f) {
+    return "\U0000EA2F";        // battery-1
+  } else if (level <= 55.0f) {
+    return "\U0000EA30";        // battery-2
   } else if (level <= 80.0f) {
-    return "\U000F0081";        // battery-80
-  } else if (level <= 90.0f) {
-    return "\U000F0082";        // battery-90
+    return "\U0000EA31";        // battery-3
+  } else if (level < 100.0f) {
+    return "\U0000EA32";        // battery-4
   }
 
-  return "\U000F0079";          // battery (100)
+  return "\U0000EA34";          // battery (100)
 }
 
 // Width of the battery status group in the header,
@@ -266,7 +260,7 @@ inline int battery_status_width(display::Display &it) {
       measure_text(
           it,
           battery_glyph(level),
-          &id(font_mdi_small)
+          &id(font_tabler_small)
       ).width +
       2 +
       measure_text(
@@ -308,7 +302,7 @@ inline void draw_battery_status(
       measure_text(
           it,
           glyph,
-          &id(font_mdi_small)
+          &id(font_tabler_small)
       );
 
   const Size text_size =
@@ -334,7 +328,7 @@ inline void draw_battery_status(
           text_size.width,
       y,
       glyph,
-      &id(font_mdi_small),
+      &id(font_tabler_small),
       text,
       &id(Inter_medium),
       2,

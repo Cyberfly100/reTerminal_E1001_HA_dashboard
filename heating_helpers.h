@@ -231,7 +231,7 @@ inline std::string heating_slot_action(int slot) {
 // ==================================================
 
 // The row's state icon: the hvac_action attribute
-// when the integration serves it (heating → fire,
+// when the integration serves it (heating → flame,
 // cooling → snowflake, off → power), else derived
 // from the hvac mode. nullptr = draw nothing — an
 // idle room keeps a clean row
@@ -240,20 +240,20 @@ inline const char *heating_state_icon(
     const std::string &mode
 ) {
   if (action == "heating") {
-    return "\U000F0238";  // fire
+    return "\U0000EC2C";  // flame
   }
 
   if (action == "cooling") {
-    return "\U000F0717";  // snowflake
+    return "\U0000EC0B";  // snowflake
   }
 
   if (action == "off") {
-    return "\U000F0425";  // power
+    return "\U0000EB0D";  // power
   }
 
   // No usable action: fall back to the mode
   if (mode == "off") {
-    return "\U000F0425";  // power
+    return "\U0000EB0D";  // power
   }
 
   return nullptr;
@@ -401,11 +401,11 @@ inline void draw_heating_page(
   const Size icon_column_size =
       get_largest_icon_size(
           it,
-          &id(font_mdi_small),
+          &id(font_tabler_small),
           {
-              "\U000F0238",  // fire
-              "\U000F0717",  // snowflake
-              "\U000F0425"   // power
+              "\U0000EC2C",  // flame
+              "\U0000EC0B",  // snowflake
+              "\U0000EB0D"   // power
           }
       );
 
@@ -419,8 +419,8 @@ inline void draw_heating_page(
   const Size arrow_size =
       measure_text(
           it,
-          "\U000F0054",  // arrow-right
-          &id(font_mdi_small)
+          "\U0000EA1F",  // arrow-right
+          &id(font_tabler_small)
       );
 
   for (size_t i = 0; i < rows.size(); i++) {
@@ -523,9 +523,9 @@ inline void draw_heating_page(
     it.print(
         target_x - 2 - arrow_size.width,
         mid_y - arrow_size.height / 2,
-        &id(font_mdi_small),
+        &id(font_tabler_small),
         display::TextAlign::TOP_LEFT,
-        "\U000F0054"  // arrow-right
+        "\U0000EA1F"  // arrow-right
     );
 
     // State icon, right-aligned; nullptr draws
@@ -535,13 +535,13 @@ inline void draw_heating_page(
           measure_text(
               it,
               row.icon,
-              &id(font_mdi_small)
+              &id(font_tabler_small)
           );
 
       it.print(
           icon_right_x - icon_size.width,
           mid_y - icon_size.height / 2,
-          &id(font_mdi_small),
+          &id(font_tabler_small),
           display::TextAlign::TOP_LEFT,
           row.icon
       );

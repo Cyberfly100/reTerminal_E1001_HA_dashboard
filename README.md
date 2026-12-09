@@ -39,7 +39,7 @@ No Home Assistant wiring yet? Set `demo_mode: 'true'` and the dashboard fills fr
 ```
 
 - **Header:** last refresh time (left), battery level (right, hidden at 100 %), and centered between them the status text from `input_text.dashboard_status` — or, while no status is set (systems OK), the on-board SHT4x temperature and humidity.
-- **Left panel, current weather:** big temperature (Montserrat Black 100 px) with the day's low/high, **feels like** (hand icon) and **UV index** (sunglasses icon) in one row underneath, then humidity and wind speed under the large condition icon (MDI, 110 px).
+- **Left panel, current weather:** big temperature (Montserrat Black 100 px) with the day's low/high, **feels like** (hand icon) and **UV index** (sunglasses icon) in one row underneath, then humidity and wind speed under the large condition icon (Tabler, 110 px).
 - **Left panel, hourly forecast:** four 3-hour slots at +0/+3/+6/+9 hours: time, condition icon, temperature, precipitation probability. Rows whose field the weather provider does not serve are hidden automatically (toggle via the `hide_missing` substitution). Without calendar content the strip doubles to eight 2-hour slots (+0…+14 h, roughly a 16 h awake window).
 - **Right panel, calendar:** next 14 days from up to four calendars (substitutions at the top of the YAML; defaults use two), merged and deduplicated, grouped under day headers with ISO week numbers. All-day events supported, and multi-day events span: one row under every covered day, the start time on the first, the end time on the last, a continuation dash between — an event already running when the window opened appears under today. Without any calendar content (every calendar disabled, or a refresh cycle in which every enabled calendar answered with zero events — a genuinely quiet week) the weather panel widens to the full content width, the current-weather group centered within, and the hourly strip showing its full eight 2-hour slots. A failed or timed-out calendar fetch keeps the split layout instead of surprise-flipping it.
 - **Battery warning screen:** below 20 % the whole dashboard is replaced by a large "Battery low - please charge the device" screen.
@@ -59,7 +59,7 @@ The two white buttons flip to a second page (middle = next, left = previous, wra
 └──────────────────────────────────────────────────────────────┘
 ```
 
-- **Heating page:** one row per room thermostat (up to four `climate.*` entities via the `climate_N_*` substitutions): room name, current temperature → target, and a state icon (fire = heating, snowflake = cooling, power = off; an idle room keeps a clean row). Rows without data stay hidden; if no room has data the box shows "Keine Thermostat-Daten". Read-only — temperatures are displayed, not controlled. The data path is push-based (no fetch tickets): climate entities have no get-state service, so HA simply pushes their states on connect and on every change, which also covers every battery-saver wake.
+- **Heating page:** one row per room thermostat (up to four `climate.*` entities via the `climate_N_*` substitutions): room name, current temperature → target, and a state icon (flame = heating, snowflake = cooling, power = off; an idle room keeps a clean row). Rows without data stay hidden; if no room has data the box shows "Keine Thermostat-Daten". Read-only — temperatures are displayed, not controlled. The data path is push-based (no fetch tickets): climate entities have no get-state service, so HA simply pushes their states on connect and on every change, which also covers every battery-saver wake.
 
 ## Files
 
@@ -76,7 +76,7 @@ The two white buttons flip to a second page (middle = next, left = previous, wra
 | `heating_helpers.h` | Thermostat data structs, hvac mode/action → icon mapping, heating page drawing |
 | `secrets.yaml.sample` | Throwaway but format-valid secrets to copy to `secrets.yaml` |
 | `docs/` | [community-plan.md](docs/community-plan.md) (roadmap), [testing.md](docs/testing.md) (test matrix), [weather-data.md](docs/weather-data.md) (Met.no field availability reference) |
-| `fonts/` | `Montserrat-Black.ttf`, `materialdesignicons-webfont.ttf` (Inter is pulled from Google Fonts at build time) |
+| `fonts/` | `Montserrat-Black.ttf`, `tabler-icons.ttf` (Inter is pulled from Google Fonts at build time) |
 
 The helper headers are wired in via `esphome: includes:` and hold all layout/rendering logic; the YAML stays mostly declarative. Measured text metrics drive the layout, so font sizes can be changed in the YAML without touching pixel math.
 
@@ -170,5 +170,5 @@ How to actually verify these paths (no calendars, °F, missing entities, …) is
 ## Credits
 
 - **Feels-like formulas:** Environment Canada wind chill (metric form) and the Rothfusz heat index regression (°C form), as documented by [Environment Canada](https://www.canada.ca/en/services/environment/weather/severeweather/wind-chill-index.html) and the [US National Weather Service](https://www.wpc.ncep.noaa.gov/html/heatindex_equation.shtml).
-- **Fonts:** [Inter](https://rsms.me/inter/) and [Montserrat](https://github.com/JulietaUla/Montserrat) (SIL Open Font License, bundled in `fonts/`), [Material Design Icons](https://pictogrammers.com/library/mdi/) (Apache 2.0, bundled in `fonts/`).
+- **Fonts:** [Inter](https://rsms.me/inter/) and [Montserrat](https://github.com/JulietaUla/Montserrat) (SIL Open Font License, bundled in `fonts/`), [Tabler Icons](https://github.com/tabler/tabler-icons) (MIT, bundled in `fonts/`).
 - **Hardware:** built for the [Seeed reTerminal E1001](https://wiki.seeedstudio.com/reterminal_e1001/); pin map and battery calibration from the Seeed wiki.
