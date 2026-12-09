@@ -518,3 +518,61 @@ inline std::string fit_text(
 
   return "…";
 }
+
+
+// ==================================================
+// Pages
+// ==================================================
+
+// The display never redraws on its own
+// (update_interval: never), so a page switch calls
+// the update itself. A press landing during an
+// in-flight fetch cycle just adds one extra partial
+// refresh — the cycle's own redraw then renders
+// whatever page is current by then. Page-switch
+// updates count toward full_update_every: 20 like
+// every other redraw, so ghosting from page flips
+// self-cleans. The page global is RAM-only
+// (restore_value: false), so every boot / deep-sleep
+// wake starts on the dashboard
+constexpr int PAGE_DASHBOARD = 0;
+constexpr int PAGE_HEATING = 1;
+constexpr int PAGE_COUNT = 2;
+
+// Next / previous page, wrap-around; called as the
+// first action of the white buttons' on_press, ahead
+// of the awake-window extension and the HA event
+// trigger (which stay untouched)
+inline void page_next() {
+  id(current_page) = (id(current_page) + 1) % PAGE_COUNT;
+
+  ESP_LOGI("display", "Page -> %d", id(current_page));
+
+  id(epaper_display).update();
+}
+
+inline void page_prev() {
+  id(current_page) =
+      (id(current_page) + PAGE_COUNT - 1) % PAGE_COUNT;
+
+  ESP_LOGI("display", "Page -> %d", id(current_page));
+
+  id(epaper_display).update();
+}
+
+// The heating page: only a big centered ":)" —
+// full-screen, no header, no data. Centered with the
+// same measure-then-place idiom as the other draw
+// helpers (TextAlign::TOP_LEFT plus computed x/y)
+inline void draw_heating_page(display::Display &it) {
+  const Size size =
+      measure_text(it, ":)", &id(Montserrat_large));
+
+  it.print(
+      (it.get_width() - size.width) / 2,
+      (it.get_height() - size.height) / 2,
+      &id(Montserrat_large),
+      display::TextAlign::TOP_LEFT,
+      ":)"
+  );
+}

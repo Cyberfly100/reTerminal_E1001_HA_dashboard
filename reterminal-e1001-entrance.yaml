@@ -265,6 +265,9 @@ binary_sensor:
       inverted: true
     on_press:
       then:
+        # Next page (wrap-around); page_next triggers
+        # the display update itself
+        - lambda: 'page_next();'
         - lambda: 'extend_awake_window();'
         - event.trigger:
             id: e1001_buttons
@@ -280,6 +283,8 @@ binary_sensor:
       inverted: true
     on_press:
       then:
+        # Previous page (wrap-around)
+        - lambda: 'page_prev();'
         - lambda: 'extend_awake_window();'
         - event.trigger:
             id: e1001_buttons
@@ -435,6 +440,17 @@ globals:
     type: std::string
     restore_value: false
     initial_value: '""'
+
+  # Currently displayed page: 0 = dashboard,
+  # 1 = heating (constants in display_helpers.h).
+  # RAM-only: every boot / deep-sleep wake starts
+  # on the dashboard. Switched by the two white
+  # buttons (page_next / page_prev); the display
+  # lambda branches on it after the battery warning
+  - id: current_page
+    type: int
+    restore_value: false
+    initial_value: '0'
 
 # define font to display words
 font:
@@ -1361,6 +1377,14 @@ display:
       // dashboard when the battery is low
       if (battery_is_low()) {
         draw_battery_warning(it);
+        return;
+      }
+
+      // Page dispatch: the heating page replaces
+      // the whole dashboard; the battery warning
+      // above wins over any page
+      if (id(current_page) == PAGE_HEATING) {
+        draw_heating_page(it);
         return;
       }
 
